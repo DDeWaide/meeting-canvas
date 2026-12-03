@@ -1,8 +1,8 @@
 """
-Meeting Canvas v5 ” Multi-Agent Capacitor Architecture
+Meeting Canvas v5 - Multi-Agent Capacitor Architecture
 N agents with dynamic scaling, specialization shifting, parallel extraction.
 
-Run: uvicorn app:app --reload
+Run: python -m uvicorn app:app --reload
 Open: http://localhost:8000
 """
 
@@ -17,11 +17,34 @@ import websockets
 DEEPGRAM_API_KEY = os.environ.get("DEEPGRAM_API_KEY", "")
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 LLM_MODEL = os.environ.get("LLM_MODEL", "claude-haiku-4-5-20251001")
-SUMMARY_MODEL = os.environ.get("SUMMARY_MODEL", "claude-sonnet-4-5-20250929")
+SUMMARY_MODEL = os.environ.get("SUMMARY_MODEL", "claude-sonnet-5-5")
 MIN_AGENTS = int(os.environ.get("MIN_AGENTS", "3"))
 MAX_AGENTS = int(os.environ.get("MAX_AGENTS", "6"))
 DISPATCH_EVERY_N = int(os.environ.get("DISPATCH_EVERY_N", "2"))   # utterances
 MAX_DISPATCH_GAP = int(os.environ.get("MAX_DISPATCH_GAP", "15"))  # seconds
+# Newer models think before answering and that thinking counts against max_tokens,
+# so both limits leave room for it.
+EXTRACT_MAX_TOKENS = int(os.environ.get("EXTRACT_MAX_TOKENS", "4000"))
+SUMMARY_MAX_TOKENS = int(os.environ.get("SUMMARY_MAX_TOKENS", "8000"))
+
+# Extraction price in USD per million tokens (input, output), used by the on-screen cost meter.
+# Matched on the start of LLM_MODEL. Override with PRICE_IN_PER_MTOK / PRICE_OUT_PER_MTOK.
+MODEL_PRICES = {
+    "claude-haiku-4-5": (1.00, 5.00),
+    "claude-haiku-5-5": (0.10, 0.50),    # prompts up to 100K tokens
+    "claude-sonnet-5-5": (2.00, 10.00),
+}
+
+def _extraction_price():
+    price = next((p for name, p in MODEL_PRICES.items() if LLM_MODEL.startswith(name)), None)
+    if price is None:
+        price = MODEL_PRICES["claude-haiku-4-5"]
+        print(f"No price on file for {LLM_MODEL}; the cost meter assumes ${price[0]}/${price[1]} per million tokens. "
+              "Set PRICE_IN_PER_MTOK and PRICE_OUT_PER_MTOK to correct it.")
+    return (float(os.environ.get("PRICE_IN_PER_MTOK", price[0])),
+            float(os.environ.get("PRICE_OUT_PER_MTOK", price[1])))
+
+PRICE_IN, PRICE_OUT = _extraction_price()
 
 app = FastAPI(title="Meeting Canvas v5")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -34,7 +57,8 @@ async def get_frontend():
 
 
 # -- Prompts -------------------------------------------------
-ICON_TYPES = """VISUAL TYPES: warehouse, factory, office, store, hospital, school, hotel, house, restaurant, airport, stadium, church, castle, lighthouse, truck, car, plane, train, ship, bicycle, bus, helicopter, forklift, rocket, port, bridge, road, tower, crane, windmill, dam, pipeline, person, team, doctor, chef, student, worker, baby, audience, database, cloud, server, laptop, phone, monitor, printer, wifi, code, robot, chip, satellite, document, book, folder, email, newspaper, certificate, map, blueprint, money, chart, target, trophy, handshake, briefcase, calendar, presentation, stamp, invoice, plate, cup, bottle, pot, ingredient, cake, pizza, apple, tree, mountain, sun, water, leaf, flower, fire, snowflake, globe, animal, key, lock, camera, music, gift, flag, bell, clock, lightbulb, compass, magnet, anchor, umbrella, toolbox, package, barcode, shield, heart, star, warning, beaker, microscope, atom, dna, pill, idea, alert, question, checkmark, loop, connection, growth, decline, generic"""
+# Only names that frontend.html has a drawing for (its ICONS table). Anything else shows as a grey box.
+ICON_TYPES = """VISUAL TYPES: warehouse, factory, office, store, hospital, house, truck, car, plane, train, ship, person, team, doctor, chef, worker, audience, database, cloud, server, laptop, phone, code, robot, document, book, folder, email, money, chart, target, trophy, handshake, briefcase, calendar, plate, cup, bottle, pot, ingredient, cake, pizza, apple, tree, mountain, sun, water, leaf, fire, globe, animal, key, lock, camera, music, gift, flag, bell, clock, lightbulb, compass, toolbox, package, shield, heart, star, warning, beaker, atom, dna, pill, idea, question, checkmark, loop, connection, growth, decline, generic"""
 
 BASE_PROMPT = f"""You are a real-time meeting whiteboard assistant. You maintain a LIVING whiteboard.
 
@@ -109,7 +133,7 @@ class Agent:
 
     @property
     def cost(self):
-        return (self.tokens_in * 0.25 + self.tokens_out * 1.25) / 1_000_000
+        return (self.tokens_in * PRICE_IN + self.tokens_out * PRICE_OUT) / 1_000_000
 
     def to_dict(self):
         return {
@@ -243,6 +267,44 @@ def classify_content(text):
     return max(scores, key=scores.get) if max(scores.values()) > 0 else "generalist"
 
 
+# -- Reply and transcript helpers ----------------------------
+def speaker_label(u):
+    """Speaker name as the screen shows it (Deepgram counts from 0, the screen from 1)."""
+    s = u.get("speaker")
+    return f"Speaker {s + 1}" if isinstance(s, int) else "Speaker ?"
+
+
+def response_text(response):
+    """All text blocks of a reply, joined. Newer models can put thinking blocks first,
+    so content[0] is not always the text."""
+    return "".join(getattr(b, "text", "") or "" for b in response.content
+                   if getattr(b, "type", "") == "text").strip()
+
+
+def parse_update(raw):
+    """Turn a model reply into the update dict. Tolerates code fences and stray text
+    around the JSON; raises ValueError when there is no usable object."""
+    s = (raw or "").strip()
+    if s.startswith("```"):
+        s = s.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+    try:
+        data = json.loads(s)
+    except json.JSONDecodeError:
+        a, b = s.find("{"), s.rfind("}")
+        if a == -1 or b <= a:
+            raise ValueError("no JSON object in reply")
+        data = json.loads(s[a:b + 1])
+    if not isinstance(data, dict):
+        raise ValueError("reply was JSON but not an object")
+    return data
+
+
+def _has_words(short, long):
+    """True when the words of `short` appear in `long` as one consecutive run."""
+    n = len(short)
+    return n > 0 and any(long[i:i + n] == short for i in range(len(long) - n + 1))
+
+
 # -- Diagram State -------------------------------------------
 class DiagramState:
     def __init__(self):
@@ -257,25 +319,34 @@ class DiagramState:
 
     def _find_zone(self, zid, name):
         if zid in self.zones: return zid
-        norm = name.lower().replace("&", "and").strip()
+        wa = name.lower().replace("&", "and").split()
+        if not wa: return None
         for eid, ei in self.zones.items():
-            en = ei["name"].lower().replace("&", "and").strip()
-            # Exact or near-exact match only
-            if norm == en or norm in en or en in norm:
+            wb = ei["name"].lower().replace("&", "and").split()
+            if not wb: continue
+            # Same name, or one name sitting inside the other as whole words
+            # ("Risk" / "Risk Mitigation"), never as a fragment of a longer word ("Risk" in "Brisk").
+            if wa == wb or _has_words(wa, wb) or _has_words(wb, wa):
                 return eid
             # Require very high word overlap (80%+) to consider a match
-            wa, wb = set(norm.split()), set(en.split())
-            if wa and wb and len(wa) > 1 and len(wb) > 1:
-                overlap = len(wa & wb) / min(len(wa), len(wb))
+            sa, sb = set(wa), set(wb)
+            if len(sa) > 1 and len(sb) > 1:
+                overlap = len(sa & sb) / min(len(sa), len(sb))
                 if overlap >= 0.8:
                     return eid
         return None
 
-    async def merge_update(self, update: dict):
+    async def merge_update(self, update: dict, known_ids=None):
+        """Merge one agent's update into the board.
+
+        known_ids: the item ids that were on the board when that agent was given its
+        snapshot. An id outside that set that is on the board now was picked independently
+        by another agent working at the same time."""
+        known_ids = known_ids if known_ids is not None else set(self.items)
         async with self._lock:
             zmap = {}
-            for z in update.get("zones", []):
-                if "id" not in z or "name" not in z: continue
+            for z in update.get("zones") or []:
+                if not isinstance(z, dict) or not z.get("id") or not str(z.get("name") or "").strip(): continue
                 ex = self._find_zone(z["id"], z["name"])
                 if ex:
                     zmap[z["id"]] = ex
@@ -283,42 +354,71 @@ class DiagramState:
                     self.zones[z["id"]] = {"name": z["name"], "color": z.get("color", "amber")}
                     zmap[z["id"]] = z["id"]
 
-            added_items = 0
-            for item in update.get("items_add", []):
-                if "id" not in item or "label" not in item: continue
-                if item["id"] in self.items: continue
-                # Check label dedup
-                lbl = item["label"].lower().strip()
-                if any(v["label"].lower().strip() == lbl for v in self.items.values()): continue
+            idmap = {}   # id this agent used -> id the item really has on the board
+            added = []
+            for item in update.get("items_add") or []:
+                if not isinstance(item, dict) or "id" not in item or "label" not in item: continue
+                iid = item["id"]
+                lbl = str(item["label"]).lower().strip()
+                # Label already on the board (often another agent got there first): point this id
+                # at the existing item, so children sent with it still find their parent.
+                dup = next((eid for eid, v in self.items.items() if v["label"].lower().strip() == lbl), None)
+                if dup is not None:
+                    idmap[iid] = dup
+                    continue
+                if iid in self.items:
+                    if iid in known_ids: continue   # the agent saw this item and re-sent it
+                    # Two agents chose the same id for different things: keep both.
+                    n = 2
+                    while f"{iid}_{n}" in self.items: n += 1
+                    idmap[iid] = f"{iid}_{n}"
+                    iid = idmap[iid]
                 zone = item.get("zone", "")
-                self.items[item["id"]] = {
-                    "label": item["label"], "visual": item.get("visual", "generic"),
+                self.items[iid] = {
+                    "label": str(item["label"]), "visual": item.get("visual", "generic"),
                     "zone": zmap.get(zone, zone), "detail": item.get("detail", ""),
                     "parent": item.get("parent", ""), "item_type": item.get("item_type", "item"),
                     "order": item.get("order", 0),
                 }
-                added_items += 1
+                added.append(iid)
+            added_items = len(added)
+            for iid in added:   # second pass: a child can arrive before its group
+                parent = self.items[iid]["parent"]
+                self.items[iid]["parent"] = idmap.get(parent, parent)
 
-            for iid in update.get("items_remove", []):
+            for iid in update.get("items_remove") or []:
                 self.items.pop(iid, None)
 
-            for mod in update.get("modifications", []):
-                if mod.get("id") in self.items and "value" in mod:
+            for mod in update.get("modifications") or []:
+                if not isinstance(mod, dict): continue
+                mid = idmap.get(mod.get("id"), mod.get("id"))
+                if mid in self.items and "value" in mod:
                     f = mod.get("field", "label")
                     if f in ("label", "visual", "detail", "zone"):
                         v = mod["value"]
                         if f == "zone": v = zmap.get(v, v)
-                        self.items[mod["id"]][f] = v
+                        self.items[mid][f] = v
 
-            for conn in update.get("connectors", []):
-                if "from" not in conn or "to" not in conn: continue
-                if conn["from"] not in self.items: continue
-                to = conn["to"]
+            # Every child must sit under a real group in the same zone, or the screen has
+            # nowhere to draw it. Otherwise show it as a standalone item instead of hiding it.
+            for iid, v in self.items.items():
+                if not v.get("parent"): continue
+                parent = self.items.get(v["parent"])
+                if parent is None or v["parent"] == iid or parent.get("item_type") != "group":
+                    v["parent"] = ""
+                else:
+                    v["zone"] = parent["zone"]
+
+            for conn in update.get("connectors") or []:
+                if not isinstance(conn, dict) or "from" not in conn or "to" not in conn: continue
+                frm = idmap.get(conn["from"], conn["from"])
+                if frm not in self.items: continue
+                to = idmap.get(conn["to"], conn["to"])
                 if to not in self.items and to not in self.zones:
                     to = zmap.get(to, to)
                     if to not in self.zones: continue
-                if not any(c["from"] == conn["from"] and c["to"] == to for c in self.connectors):
-                    self.connectors.append({"from": conn["from"], "to": to, "label": conn.get("label", ""), "style": conn.get("style", "solid")})
+                if not any(c["from"] == frm and c["to"] == to for c in self.connectors):
+                    self.connectors.append({"from": frm, "to": to, "label": conn.get("label", ""), "style": conn.get("style", "solid")})
             if len(self.connectors) > 6:
                 self.connectors = self.connectors[-6:]
 
@@ -326,19 +426,19 @@ class DiagramState:
                 self.topics = sorted(update["topics"], key=lambda t: t.get("relevance", 0), reverse=True)[:6]
 
             added_notes = 0
-            for n in update.get("notes", []):
+            for n in update.get("notes") or []:
                 if not any(x.get("text") == n.get("text") for x in self.notes):
                     self.notes.append(n); added_notes += 1
             if len(self.notes) > 50: self.notes = self.notes[-50:]
 
-            for a in update.get("ambiguities", []):
+            for a in update.get("ambiguities") or []:
                 self.ambiguities.append(a)
             if len(self.ambiguities) > 10: self.ambiguities = self.ambiguities[-10:]
 
             return added_items, added_notes
 
     def to_state_summary(self):
-        if not self.items: return "EMPTY â€” no whiteboard elements yet."
+        if not self.items: return "EMPTY - no whiteboard elements yet."
         parts = ["EXISTING WHITEBOARD (reuse zone IDs, do NOT duplicate):"]
         for zid, zi in self.zones.items():
             zitems = [(i, v) for i, v in self.items.items() if v.get("zone") == zid]
@@ -369,7 +469,7 @@ class DiagramState:
             parts.append(f"\nZone: {zi['name']}")
             for iid, v in self.items.items():
                 if v.get("zone") == zid:
-                    d = f" â€” {v['detail']}" if v.get("detail") else ""
+                    d = f" - {v['detail']}" if v.get("detail") else ""
                     parts.append(f"  * {v['label']} ({v['visual']}, {v.get('item_type', 'item')}){d}")
         if self.connectors:
             parts.append("\n=== RELATIONSHIPS ===")
@@ -382,7 +482,7 @@ class DiagramState:
             parts.append("\n=== AMBIGUITIES ===")
             for a in self.ambiguities: parts.append(f"  ! {a['description']}")
         parts.append("\n=== TRANSCRIPT ===")
-        for t in self.transcript: parts.append(f"  [Speaker {t.get('speaker', '?')}]: {t['text']}")
+        for t in self.transcript: parts.append(f"  [{speaker_label(t)}]: {t['text']}")
         return "\n".join(parts)
 
 
@@ -413,6 +513,8 @@ async def websocket_endpoint(ws: WebSocket):
     pool = AgentPool(MIN_AGENTS, MAX_AGENTS)
     transcript_buffer = []
     dispatch_cursor = 0
+    carryover = []             # utterances from a failed extraction, waiting for one more try
+    extract_requested = False  # "Extract Now" was pressed while every agent was busy
     last_dispatch_time = time.time()
     client = Anthropic(api_key=session_anthropic_key)
     ws_open = True
@@ -431,56 +533,71 @@ async def websocket_endpoint(ws: WebSocket):
     async def broadcast_status():
         await safe_send(pool.to_status())
 
+    async def give_back(chunk, why):
+        """An extraction failed. Its utterances get one more try with the next batch;
+        after a second failure they are dropped and the screen says so."""
+        retry = [u for u in chunk if not u.get("retried")]
+        for u in retry: u["retried"] = True
+        carryover.extend(retry)
+        lost = len(chunk) - len(retry)
+        print(f"Extraction problem: {why} (retrying {len(retry)}, dropped {lost})")
+        note = f"{lost} utterance(s) not added" if lost else f"retrying {len(retry)} utterance(s)"
+        await safe_send({"type": "status", "message": f"Extraction problem, {note}: {why}"[:170]})
+
     async def dispatch_agent(agent, chunk, content_type):
         """Run extraction on an agent with a transcript chunk."""
         agent.status = "working"
         agent.task = f"{len(chunk)} utterances ({content_type})"
         await broadcast_status()
 
-        text = "\n".join(f"[Speaker {u.get('speaker', '?')}]: {u['text']}" for u in chunk)
+        text = "\n".join(f"[{speaker_label(u)}]: {u['text']}" for u in chunk)
         state = diagram.to_state_summary()
+        known_ids = set(diagram.items)   # what this agent can see, so the merge can spot id clashes
         spec_extra = SPEC_FOCUS.get(agent.specialization, "")
 
         t0 = time.time()
         try:
-            response = await asyncio.to_thread(
-                client.messages.create,
-                model=LLM_MODEL, max_tokens=2000,
-                system=BASE_PROMPT + spec_extra,
-                messages=[{"role": "user", "content": f"CURRENT WHITEBOARD:\n{state}\n\nNEW TRANSCRIPT:\n{text}\n\nExtract updates. ONLY valid JSON."}]
-            )
-            elapsed = time.time() - t0
-            result = response.content[0].text.strip()
-            if result.startswith("```"):
-                result = result.split("\n", 1)[1].rsplit("```", 1)[0]
+            update, response = None, None
+            try:
+                response = await asyncio.to_thread(
+                    client.messages.create,
+                    model=LLM_MODEL, max_tokens=EXTRACT_MAX_TOKENS,
+                    system=BASE_PROMPT + spec_extra,
+                    messages=[{"role": "user", "content": f"CURRENT WHITEBOARD:\n{state}\n\nNEW TRANSCRIPT:\n{text}\n\nExtract updates. ONLY valid JSON."}]
+                )
+                elapsed = time.time() - t0
 
-            # Token tracking
-            agent.tokens_in += response.usage.input_tokens
-            agent.tokens_out += response.usage.output_tokens
-            agent.last_latency = elapsed
-            agent.total_latency += elapsed
-            agent.calls += 1
+                # Token tracking
+                agent.tokens_in += response.usage.input_tokens
+                agent.tokens_out += response.usage.output_tokens
+                agent.last_latency = elapsed
+                agent.total_latency += elapsed
+                agent.calls += 1
 
-            update = json.loads(result)
+                update = parse_update(response_text(response))
+            except ValueError as e:
+                await give_back(chunk, f"reply was not usable JSON ({e}; stop_reason={getattr(response, 'stop_reason', None)})")
+            except Exception as e:
+                import traceback; traceback.print_exc()
+                await give_back(chunk, f"{type(e).__name__}: {e}")
 
-            # Merge into shared state
-            added_items, added_notes = await diagram.merge_update(update)
-            agent.items_extracted += added_items
-            agent.notes_extracted += added_notes
+            if update is not None:
+                # Merge into shared state
+                added_items, added_notes = await diagram.merge_update(update, known_ids)
+                agent.items_extracted += added_items
+                agent.notes_extracted += added_notes
 
-            # Track content distribution for respecialization
-            pool.content_counts["structural"] += len(update.get("items_add", []))
-            pool.content_counts["notes"] += len(update.get("notes", []))
-            pool.content_counts["relationships"] += len(update.get("connectors", []))
-            pool.content_counts["ambiguity"] += len(update.get("ambiguities", []))
+                # Track content distribution for respecialization
+                pool.content_counts["structural"] += len(update.get("items_add") or [])
+                pool.content_counts["notes"] += len(update.get("notes") or [])
+                pool.content_counts["relationships"] += len(update.get("connectors") or [])
+                pool.content_counts["ambiguity"] += len(update.get("ambiguities") or [])
 
-            print(f">>> Agent {agent.id} ({agent.specialization}): +{added_items}i +{added_notes}n {elapsed:.1f}s")
+                print(f">>> Agent {agent.id} ({agent.specialization}): +{added_items}i +{added_notes}n {elapsed:.1f}s")
 
-            # Broadcast canvas update
-            await safe_send({"type": "canvas_update", **diagram.to_frontend()})
+                # Broadcast canvas update
+                await safe_send({"type": "canvas_update", **diagram.to_frontend()})
 
-        except json.JSONDecodeError as e:
-            print(f"Agent {agent.id} JSON error: {e}")
         except Exception as e:
             import traceback; traceback.print_exc()
         finally:
@@ -492,31 +609,39 @@ async def websocket_endpoint(ws: WebSocket):
             agent.task = ""
             await broadcast_status()
 
+    def try_dispatch(force=False):
+        """Hand everything that is waiting to a free agent. Returns True if a dispatch started.
+        Nothing leaves the queue until an agent has actually taken it."""
+        nonlocal dispatch_cursor, last_dispatch_time, extract_requested
+        waiting = carryover + transcript_buffer[dispatch_cursor:]
+        if not waiting:
+            extract_requested = False
+            return False
+        new_count = len(transcript_buffer) - dispatch_cursor
+        gap = time.time() - last_dispatch_time
+        due = force or extract_requested or new_count >= DISPATCH_EVERY_N or gap >= MAX_DISPATCH_GAP
+        if not due:
+            return False
+        ctype = classify_content(" ".join(u["text"] for u in waiting))
+        agent = pool.get_agent(ctype)
+        if not agent:
+            extract_requested = extract_requested or force   # remembered; runs when an agent frees up
+            return False
+        carryover.clear()
+        dispatch_cursor = len(transcript_buffer)
+        last_dispatch_time = time.time()
+        extract_requested = False
+        agent.status = "working"   # claimed now, so two dispatches can't pick the same agent
+        asyncio.create_task(dispatch_agent(agent, waiting, ctype))
+        return True
+
     async def orchestrator_loop():
-        nonlocal dispatch_cursor, last_dispatch_time
         respec_counter = 0
         while ws_open:
             await asyncio.sleep(1)
-            new_count = len(transcript_buffer) - dispatch_cursor
+            try_dispatch()
+            new_count = len(carryover) + len(transcript_buffer) - dispatch_cursor   # still waiting
             gap = time.time() - last_dispatch_time
-
-            # Should dispatch?
-            should = (
-                (new_count >= DISPATCH_EVERY_N and pool.available) or
-                (new_count > 0 and gap >= MAX_DISPATCH_GAP and pool.available)
-            )
-
-            if should:
-                chunk = transcript_buffer[dispatch_cursor:]
-                dispatch_cursor = len(transcript_buffer)
-                last_dispatch_time = time.time()
-
-                content = " ".join(u["text"] for u in chunk)
-                ctype = classify_content(content)
-
-                agent = pool.get_agent(ctype)
-                if agent:
-                    asyncio.create_task(dispatch_agent(agent, chunk, ctype))
 
             # Scale up if all online agents are busy and we have any buffered utterances
             if not pool.available and new_count >= 1:
@@ -590,7 +715,7 @@ async def websocket_endpoint(ws: WebSocket):
 
     dg_recv_task = asyncio.create_task(dg_receiver())
 
-    await safe_send({"type": "status", "message": "Connected â€” start speaking!"})
+    await safe_send({"type": "status", "message": "Connected - start speaking!"})
     await broadcast_status()
 
     try:
@@ -602,16 +727,8 @@ async def websocket_endpoint(ws: WebSocket):
                 elif "text" in data:
                     msg = json.loads(data["text"])
                     if msg.get("action") == "extract_now":
-                        if transcript_buffer[dispatch_cursor:]:
-                            chunk = transcript_buffer[dispatch_cursor:]
-                            dispatch_cursor = len(transcript_buffer)
-                            last_dispatch_time = time.time()
-                            ctype = classify_content(" ".join(u["text"] for u in chunk))
-                            agent = pool.get_agent(ctype)
-                            if agent:
-                                asyncio.create_task(dispatch_agent(agent, chunk, ctype))
-                            else:
-                                await safe_send({"type": "status", "message": "All agents busy â€” queued"})
+                        if not try_dispatch(force=True) and extract_requested:
+                            await safe_send({"type": "status", "message": "All agents busy - queued, runs as soon as one is free"})
     except WebSocketDisconnect:
         print("Client disconnected")
     except Exception as e:
@@ -639,10 +756,14 @@ async def gen_summary():
     try:
         api_key = last_session.get("anthropic_key", ANTHROPIC_API_KEY)
         c = Anthropic(api_key=api_key)
-        r = await asyncio.to_thread(c.messages.create, model=SUMMARY_MODEL, max_tokens=4000,
+        r = await asyncio.to_thread(c.messages.create, model=SUMMARY_MODEL, max_tokens=SUMMARY_MAX_TOKENS,
             system=SUMMARY_PROMPT,
             messages=[{"role": "user", "content": f"Generate executive summary:\n\n{d.to_summary_data()}"}])
-        return {"markdown": r.content[0].text.strip()}
+        text = response_text(r)
+        if not text:
+            return {"error": f"{SUMMARY_MODEL} returned no summary text (stop_reason: {getattr(r, 'stop_reason', None)}). "
+                             "Try again, or raise SUMMARY_MAX_TOKENS."}
+        return {"markdown": text}
     except Exception as e:
         return {"error": str(e)}
 
@@ -671,7 +792,7 @@ ZONE_COLORS_HEX = {
 
 @app.get("/export/drawio")
 async def export_drawio():
-    """Export diagram as .drawio XML file â€” importable by Lucidchart, Draw.io, etc."""
+    """Export diagram as .drawio XML file - importable by Lucidchart, Draw.io, etc."""
     d = last_session.get("diagram")
     if not d or not d.items:
         return {"error": "No meeting data to export."}

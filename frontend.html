@@ -217,7 +217,7 @@
       <div class="modal-title">Setup API Keys</div>
     </div>
     <div class="modal-body" style="padding:20px;">
-      <p style="margin-bottom:14px;font-size:11px;line-height:1.6;">Meeting Canvas uses your own API keys for processing. Your keys are sent directly to Deepgram and Anthropic — they are never stored on our server.</p>
+      <p style="margin-bottom:14px;font-size:11px;line-height:1.6;">Meeting Canvas uses your own API keys for processing. Your keys go to this server for your session and are used only to call Deepgram and Anthropic. They stay in memory and are never written to disk.</p>
       <div style="margin-bottom:12px;">
         <label style="font-family:var(--mono);font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.1em;display:block;margin-bottom:4px;">Deepgram API Key</label>
         <input type="password" id="setupDgKey" placeholder="dg_..." style="width:100%;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:var(--mono);font-size:11px;outline:none;" />
@@ -343,7 +343,7 @@ function updateAgentStatus(data){
   agents.filter(function(a){return a.status!=='offline';}).forEach(function(a){
     var col=SPEC_COLORS[a.specialization]||'#7a6f60';
     var row=document.createElement('div');row.className='agent-row';
-    var stat=a.status==='working'?a.task:a.calls>0?a.calls+' calls Â· '+a.last_latency_ms+'ms':'ready';
+    var stat=a.status==='working'?a.task:a.calls>0?a.calls+' calls \u00b7 '+a.last_latency_ms+'ms':'ready';
     row.innerHTML='<div class="agent-dot '+a.status+'"></div><span class="agent-spec" style="color:'+col+'">'+a.specialization+'</span><span class="agent-stat">'+stat+'</span>';
     ad.appendChild(row);
   });
@@ -389,7 +389,7 @@ function updateCanvas(data){
   });
   if(unzoned.length){var c=document.createElement('div');c.className='zone-card';c.id='zone-other';c.innerHTML='<div class="zone-header"><div class="zone-dot" style="background:#7a6f60"></div><div class="zone-name">Other</div><div class="zone-count">'+unzoned.length+'</div></div><div class="zone-items">'+unzoned.map(function(i){return renderItem(i,!!newIds[i.id]);}).join('')+'</div>';inner.appendChild(c);}
   updateTopics(data.topics);updateNotes(data.notes);updateAmbiguities(data.ambiguities);
-  document.getElementById('statusText').textContent=zones.filter(function(z){return(zoneItems[z.id]||[]).length>0;}).length+' zones Â· '+items.length+' items';
+  document.getElementById('statusText').textContent=zones.filter(function(z){return(zoneItems[z.id]||[]).length>0;}).length+' zones \u00b7 '+items.length+' items';
   if(items.length>0){document.getElementById('btnSummary').disabled=false;document.getElementById('btnExport').disabled=false;}
   requestAnimationFrame(function(){requestAnimationFrame(drawConnectors);});
 }
@@ -460,7 +460,7 @@ function saveSetupKeys(){
   if(!dg||!ant){document.getElementById('setupError').style.display='block';document.getElementById('setupError').textContent='Both keys are required.';return;}
   userKeys.deepgram=dg;userKeys.anthropic=ant;
   document.getElementById('setupModal').className='modal-overlay';
-  setStatus('Keys saved — ready to record',false);
+  setStatus('Keys saved - ready to record',false);
   document.getElementById('btnRecord').disabled=false;
 }
 
@@ -481,13 +481,15 @@ function startRecording(){
     source.connect(processor);processor.connect(audioContext.destination);
     var proto=location.protocol==='https:'?'wss:':'ws:';
     ws=new WebSocket(proto+'//'+location.host+'/ws');ws.binaryType='arraybuffer';
+    var sock=ws,lastError='';
     ws.onopen=function(){
-      // Always send config first — server expects it
+      // Always send config first - server expects it
       ws.send(JSON.stringify({action:'configure',deepgram_key:userKeys.deepgram||'',anthropic_key:userKeys.anthropic||''}));
       setStatus('Listening...',true);btn.textContent='Stop';btn.className='btn recording';document.getElementById('btnExtract').disabled=false;isRecording=true;
     };
-    ws.onmessage=function(ev){var msg=JSON.parse(ev.data);if(msg.type==='transcript')addTranscript(msg.speaker,msg.text);else if(msg.type==='canvas_update')updateCanvas(msg);else if(msg.type==='agent_status')updateAgentStatus(msg);else if(msg.type==='status')setStatus(msg.message,true);else if(msg.type==='error'){setStatus(msg.message,false);stopRecording();}};
-    ws.onclose=function(){setStatus('Disconnected',false);stopRecording();};
+    ws.onmessage=function(ev){var msg=JSON.parse(ev.data);if(msg.type==='transcript')addTranscript(msg.speaker,msg.text);else if(msg.type==='canvas_update')updateCanvas(msg);else if(msg.type==='agent_status')updateAgentStatus(msg);else if(msg.type==='status')setStatus(msg.message,true);else if(msg.type==='error'){lastError=msg.message;stopRecording();setStatus(msg.message,false);}};
+    // Keep the reason on screen: stopRecording() writes "Stopped", so the error or "Disconnected" goes on after it.
+    ws.onclose=function(){if(ws&&ws!==sock)return;var was=isRecording;stopRecording();if(lastError)setStatus(lastError,false);else if(was)setStatus('Disconnected',false);};
   }).catch(function(err){setStatus('Mic error: '+err.message,false);});
 }
 function stopRecording(){var btn=document.getElementById('btnRecord');btn.textContent='Start Recording';btn.className='btn primary';document.getElementById('btnExtract').disabled=true;isRecording=false;if(processor){processor.disconnect();processor=null;}if(audioContext){audioContext.close();audioContext=null;}if(mediaStream){mediaStream.getTracks().forEach(function(t){t.stop();});mediaStream=null;}if(ws){ws.close();ws=null;}setStatus('Stopped',false);}
