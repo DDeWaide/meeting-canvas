@@ -1,5 +1,5 @@
 """
-Meeting Canvas v5 - Multi-Agent Capacitor Architecture
+Meeting Canvas v6 - Multi-Agent Capacitor Architecture
 N agents with dynamic scaling, specialization shifting, parallel extraction.
 
 Run: python -m uvicorn app:app --reload
@@ -22,6 +22,7 @@ MIN_AGENTS = int(os.environ.get("MIN_AGENTS", "3"))
 MAX_AGENTS = int(os.environ.get("MAX_AGENTS", "6"))
 DISPATCH_EVERY_N = int(os.environ.get("DISPATCH_EVERY_N", "2"))   # utterances
 MAX_DISPATCH_GAP = int(os.environ.get("MAX_DISPATCH_GAP", "15"))  # seconds
+DG_INTERIM = os.environ.get("DG_INTERIM", "1") != "0"             # show words on screen while they are being spoken
 # Newer models think before answering and that thinking counts against max_tokens,
 # so both limits leave room for it.
 EXTRACT_MAX_TOKENS = int(os.environ.get("EXTRACT_MAX_TOKENS", "4000"))
@@ -46,7 +47,7 @@ def _extraction_price():
 
 PRICE_IN, PRICE_OUT = _extraction_price()
 
-app = FastAPI(title="Meeting Canvas v5")
+app = FastAPI(title="Meeting Canvas v6")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 last_session = {"diagram": None}
 
@@ -336,13 +337,17 @@ class DiagramState:
                     return eid
         return None
 
-    async def merge_update(self, update: dict, known_ids=None):
+    async def merge_update(self, update: dict, known_ids=None, meta=None):
         """Merge one agent's update into the board.
 
         known_ids: the item ids that were on the board when that agent was given its
         snapshot. An id outside that set that is on the board now was picked independently
-        by another agent working at the same time."""
+        by another agent working at the same time.
+        meta: where the new items came from - {"src": transcript line numbers,
+        "speakers": who was talking, "t": seconds into the meeting}. The screen uses it
+        to show the source lines of an item and to replay the meeting."""
         known_ids = known_ids if known_ids is not None else set(self.items)
+        meta = meta or {}
         async with self._lock:
             zmap = {}
             for z in update.get("zones") or []:
@@ -379,6 +384,7 @@ class DiagramState:
                     "zone": zmap.get(zone, zone), "detail": item.get("detail", ""),
                     "parent": item.get("parent", ""), "item_type": item.get("item_type", "item"),
                     "order": item.get("order", 0),
+                    "src": list(meta.get("src", [])), "speakers": list(meta.get("speakers", [])), "t": meta.get("t"),
                 }
                 added.append(iid)
             added_items = len(added)
@@ -460,7 +466,8 @@ class DiagramState:
 
     def to_frontend(self):
         zones = [{"id": z, "name": v["name"], "color": v["color"]} for z, v in self.zones.items()]
-        items = [{"id": i, **{k: v[k] for k in ("label", "visual", "zone", "detail", "parent", "item_type", "order")}} for i, v in self.items.items()]
+        items = [{"id": i, **{k: v[k] for k in ("label", "visual", "zone", "detail", "parent", "item_type", "order")},
+                  "src": v.get("src", []), "speakers": v.get("speakers", []), "t": v.get("t")} for i, v in self.items.items()]
         return {"zones": zones, "items": items, "connectors": self.connectors, "topics": self.topics, "notes": self.notes[-8:], "ambiguities": self.ambiguities[-3:]}
 
     def to_summary_data(self):
@@ -511,6 +518,7 @@ async def websocket_endpoint(ws: WebSocket):
 
     diagram = DiagramState()
     pool = AgentPool(MIN_AGENTS, MAX_AGENTS)
+    session_start = time.time()   # times sent to the screen are seconds from here
     transcript_buffer = []
     dispatch_cursor = 0
     carryover = []             # utterances from a failed extraction, waiting for one more try
@@ -553,6 +561,9 @@ async def websocket_endpoint(ws: WebSocket):
         text = "\n".join(f"[{speaker_label(u)}]: {u['text']}" for u in chunk)
         state = diagram.to_state_summary()
         known_ids = set(diagram.items)   # what this agent can see, so the merge can spot id clashes
+        meta = {"src": [u["i"] for u in chunk if "i" in u],
+                "speakers": sorted({u["speaker"] for u in chunk if isinstance(u.get("speaker"), int)}),
+                "t": chunk[-1].get("t")}
         spec_extra = SPEC_FOCUS.get(agent.specialization, "")
 
         t0 = time.time()
@@ -583,7 +594,7 @@ async def websocket_endpoint(ws: WebSocket):
 
             if update is not None:
                 # Merge into shared state
-                added_items, added_notes = await diagram.merge_update(update, known_ids)
+                added_items, added_notes = await diagram.merge_update(update, known_ids, meta)
                 agent.items_extracted += added_items
                 agent.notes_extracted += added_notes
 
@@ -596,7 +607,9 @@ async def websocket_endpoint(ws: WebSocket):
                 print(f">>> Agent {agent.id} ({agent.specialization}): +{added_items}i +{added_notes}n {elapsed:.1f}s")
 
                 # Broadcast canvas update
-                await safe_send({"type": "canvas_update", **diagram.to_frontend()})
+                # t and n let the screen place this update on its replay timeline
+                await safe_send({"type": "canvas_update", "t": round(time.time() - session_start, 1),
+                                 "n": len(diagram.transcript), **diagram.to_frontend()})
 
         except Exception as e:
             import traceback; traceback.print_exc()
@@ -678,7 +691,7 @@ async def websocket_endpoint(ws: WebSocket):
     dg_url = (
         f"wss://api.deepgram.com/v1/listen?"
         f"model=nova-3&language=en-US&smart_format=true"
-        f"&diarize=true&interim_results=false"
+        f"&diarize=true&interim_results={'true' if DG_INTERIM else 'false'}"
         f"&utterances=true&punctuate=true"
         f"&encoding=linear16&sample_rate=16000&channels=1"
     )
@@ -702,10 +715,15 @@ async def websocket_endpoint(ws: WebSocket):
                     if not sentence: continue
                     words = alt.get("words", [])
                     speaker = words[0].get("speaker", 0) if words else 0
-                    entry = {"speaker": speaker, "text": sentence, "timestamp": time.time()}
+                    if not msg.get("is_final", True):
+                        # Words still being heard: shown live, replaced when the final version arrives
+                        await safe_send({"type": "interim", "speaker": speaker, "text": sentence})
+                        continue
+                    entry = {"i": len(diagram.transcript), "speaker": speaker, "text": sentence,
+                             "timestamp": time.time(), "t": round(time.time() - session_start, 1)}
                     transcript_buffer.append(entry)
                     diagram.transcript.append(entry)
-                    await safe_send({"type": "transcript", "speaker": speaker, "text": sentence})
+                    await safe_send({"type": "transcript", "i": entry["i"], "t": entry["t"], "speaker": speaker, "text": sentence})
                 except Exception as e:
                     print(f"Transcript parse error: {e}")
         except websockets.exceptions.ConnectionClosed:

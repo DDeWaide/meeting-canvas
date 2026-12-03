@@ -4,13 +4,36 @@ Real-time AI meeting visualization. Speak into your mic — AI agents listen, ex
 
 ![Meeting Canvas](https://img.shields.io/badge/Python-3.10+-blue) ![License](https://img.shields.io/badge/license-MIT-green)
 
+![The built-in demo: a board drawing itself during a supply planning meeting](docs/demo.gif)
+
+*The built-in demo, a scripted meeting. It plays with no API keys.*
+
+## See it in 30 seconds, no keys needed
+
+Download `frontend.html` and open it in Chrome or Edge. Opened as a plain file it plays the built-in demo by itself. Once the app is running, **Watch the demo** does the same.
+
 ## What It Does
 
-- **Live transcription** via Deepgram Nova-3 (speaker diarization)
+- **Live transcription** via Deepgram Nova-3, with speakers told apart and words shown while they are spoken
 - **Multi-agent extraction** — 3-6 AI agents dynamically scale based on conversation complexity
-- **Visual whiteboard** — auto-organized into zones, groups, steps, and connections
+- **A board that draws itself** — topics become zones, processes become numbered steps, and new items are inked in and highlighted as they land
+- **A camera** — the board keeps itself in view as it grows; drag to pan, scroll to zoom
+- **Replay** — scrub the timeline back to any moment, or replay the whole meeting in about 25 seconds
+- **Click to source** — click an item to see the transcript lines it came from and who said them; click a line to see what it put on the board
+- **Save and open sessions** — keep a meeting as a file and reopen it later
 - **Executive summary** — one-click Sonnet-powered meeting summary
 - **Export** — download as `.drawio` file (works in Lucidchart, Draw.io, etc.)
+
+### On the board
+
+| Do this | To |
+|---------|----|
+| Drag the background, scroll | Pan and zoom |
+| Double-click the background, or press `0` | Fit the whole board |
+| Press `F` | Hide the side panels (good for sharing your screen) |
+| Press `Space` | Replay or pause |
+| Hover an item | See its detail, speakers and time |
+| Click an item or a transcript line | Trace it to its source |
 
 ## Quick Start (2 minutes)
 
@@ -69,6 +92,7 @@ All optional. Set these as environment variables before starting the server.
 | `DISPATCH_EVERY_N` | `2` | Utterances to collect before an agent runs |
 | `MAX_DISPATCH_GAP` | `15` | Longest wait in seconds before an agent runs anyway |
 | `PRICE_IN_PER_MTOK` / `PRICE_OUT_PER_MTOK` | from `LLM_MODEL` | Prices the cost meter uses, in USD per million tokens |
+| `DG_INTERIM` | `1` | Show words while they are being spoken. Set to `0` to show finished lines only |
 
 ## Hosted Deployment
 
