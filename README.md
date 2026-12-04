@@ -20,13 +20,18 @@ Download `frontend.html` and open it in Chrome or Edge. Opened as a plain file i
 - **The record** — decisions, actions with an owner and a date, risks, open questions and key numbers, kept the way a project manager keeps a RAID log. When an action gets its owner two minutes later, the entry is updated instead of duplicated
 - **Before you wrap up** — a running check for actions with no owner, actions with no date and questions still open
 - **Citations** — every record entry and every sentence of the recap shows the time it was said. Click it to jump to that line of the transcript
-- **Recap** — a subject line and a bottom-line summary written by Claude Sonnet, then decisions, an actions table (who, what, by when), risks, open questions and numbers. Copy it for email, copy a short version for chat, copy the board as a picture, or download one page that holds the recap, the board exactly as it was drawn and the whole transcript the citations point into. With an ElevenLabs key, **Listen** reads it aloud
+- **Recap** — a subject line and a bottom-line summary written by Claude Sonnet, then decisions, an actions table (who, what, by when), risks, open questions and numbers. Copy it for email, copy a short version for chat, copy the board as a picture, or download one page that holds the recap, the board exactly as it was drawn and the whole transcript the citations point into
+- **Listen** — the recap read aloud while the board builds itself again. Each sentence brings in the part of the board it is about, lights it up, and shows as a caption; the transcript and the record follow along. It stays short: about a quarter of the meeting's length, three minutes at most for a meeting of up to half an hour, and never more than five. The voice is ElevenLabs when you use an ElevenLabs key, otherwise your browser's own
 - **A camera** — the board keeps itself in view as it grows; drag to pan, scroll to zoom
 - **Replay** — scrub the timeline back to any moment, or replay the whole meeting in about 25 seconds. The record rewinds with the board
 - **Save and open sessions** — keep a meeting as a file and reopen it later, recap included
 - **Export** — download the board as a `.drawio` file (works in Lucidchart, Draw.io, etc.)
 
 <img src="docs/recap.png" alt="The recap for the demo meeting: a summary with its sources, decisions, an actions table, risks, open questions, numbers, and the board" width="560">
+
+![Listen: the recap as captions while the demo board builds itself again, one part per sentence](docs/listen.gif)
+
+*Listen, shown here without sound: the caption is the sentence being spoken.*
 
 ### On the board
 
@@ -35,7 +40,7 @@ Download `frontend.html` and open it in Chrome or Edge. Opened as a plain file i
 | Drag the background, scroll | Pan and zoom |
 | Double-click the background, or press `0` | Fit the whole board |
 | Press `F` | Hide the side panels (good for sharing your screen) |
-| Press `Space` | Replay or pause |
+| Press `Space` | Replay or pause. While Listen is playing: pause or resume it, and `Esc` stops it |
 | Hover an item | See its detail, speakers and time |
 | Click an item, a record entry or a transcript line | Trace it to its source, in either direction |
 | Click a time chip in the record or the recap | Jump to that line of the transcript |
@@ -50,10 +55,10 @@ You need the Anthropic key and **one** of the two transcript keys. With both, El
 | Service | Used for | Cost | Link |
 |---------|----------|------|------|
 | **Anthropic** | The agents and the recap | Pay-as-you-go (see [Cost](#cost)) | [console.anthropic.com](https://console.anthropic.com) |
-| **ElevenLabs** | Live transcript with Scribe v3 Live, and Listen | $0.22 per hour of audio | [elevenlabs.io/app/settings/api-keys](https://elevenlabs.io/app/settings/api-keys) |
+| **ElevenLabs** | Live transcript with Scribe v3 Live, and the voice for Listen | $0.22 per hour of audio | [elevenlabs.io/app/settings/api-keys](https://elevenlabs.io/app/settings/api-keys) |
 | **Deepgram** | Live transcript with Nova-3 | $200 free credit | [console.deepgram.com](https://console.deepgram.com) |
 
-If you limit what your ElevenLabs key may do, give it Speech to Text, plus Text to Speech if you want Listen.
+If you limit what your ElevenLabs key may do, give it Speech to Text, plus Text to Speech if you want Listen in the ElevenLabs voice.
 
 ### 2. Install
 
@@ -156,6 +161,9 @@ Mic audio → ElevenLabs Scribe v3 Live or Deepgram Nova-3 → numbered transcri
                       merge, with sources → live board + record
                               │  when you press Recap
                    Claude Sonnet → subject line and summary, each sentence with its sources
+                              │  when you press Listen
+                   ElevenLabs voice → audio, with the moment each sentence starts,
+                   so the board can build itself again in step with it
 ```
 
 **Capacitor architecture.** Agents are not fixed specialists. Each stretch of talk becomes two or three jobs (board, record, arrows), and any free agent takes the next job. Three agents stay awake; when all are busy more wake up, to a maximum of six, and they go back to sleep when it has been quiet for a while. A failed call is retried once, and one agent failing does not stop the others.
@@ -172,7 +180,7 @@ Mic audio → ElevenLabs Scribe v3 Live or Deepgram Nova-3 → numbered transcri
 
 **Transcript:** ElevenLabs lists Scribe v3 Live at $0.22 per hour of audio. Deepgram gives new accounts $200 of credit.
 
-**Listen:** uses your ElevenLabs credits, and only when you press it.
+**Listen:** with an ElevenLabs key, the first time you play a recap its text (a few hundred to a few thousand characters) is charged to your ElevenLabs credits; playing the same recap again costs nothing. The browser's voice is free.
 
 ## Files
 

@@ -188,6 +188,26 @@
   .waiting { justify-items: center; pointer-events: none; }
 
   .bctl { position: absolute; right: 12px; top: 12px; display: flex; gap: 6px; z-index: 5; }
+  /* Listen: what the voice has not reached yet is hidden in place, and fades in when its sentence comes */
+  body.narrating #board [data-item], body.narrating #links g { transition: opacity .55s ease; }
+  #board .nhide, #links .nhide { opacity: 0; pointer-events: none; }
+  body.narrating #tip { display: none; }      /* the board moves under the pointer while the recap is read; no hover cards then */
+  /* ...with the sentence being spoken on screen, and one tick per sentence */
+  .narr { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(860px, calc(100% - 28px)); z-index: 6; display: flex; align-items: center; gap: 14px;
+    padding: 12px 14px; border-radius: 14px; background: #17212bf5; color: #fff; box-shadow: 0 12px 32px #0b121a59; }
+  .narr[hidden] { display: none; }
+  .narr-main { flex: 1; min-width: 0; }
+  #narrCaption { display: flex; align-items: center; min-height: 2.7em; font-size: 16px; line-height: 1.35; color: #fff; }
+  .narr-ticks { display: flex; gap: 4px; margin-top: 8px; }
+  .narr-ticks button { flex: 1; height: 6px; padding: 0; border: 0; border-radius: 3px; background: #ffffff38; }
+  .narr-ticks button.done { background: #ffffffa6; }
+  .narr-ticks button.now { background: var(--hi); }
+  .narr-side { display: flex; align-items: center; gap: 8px; }
+  #narrVoice { font-size: 12px; color: #ffffffa6; white-space: nowrap; }
+  .nbtn { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid #ffffff47; background: transparent; color: #fff; font-size: 13px; text-decoration: none; white-space: nowrap; }
+  .nbtn:hover { border-color: #fff; }
+  .nbtn[hidden] { display: none; }
+  #narrPause { min-width: 76px; justify-content: center; }
   .bbtn { height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--rule); background: #ffffffd9; color: var(--ink-mid); font-size: 12.5px; font-variant-numeric: tabular-nums; }
   .bbtn:hover { color: var(--ink); border-color: var(--ink-dim); }
   .bbtn.on { background: var(--ink); color: #fff; border-color: var(--ink); }
@@ -237,9 +257,6 @@
   .recap-board { border-radius: 10px; overflow: hidden; background: var(--board); min-height: 72px; display: grid; place-items: center; }
   .recap-board img { display: block; max-width: 100%; max-height: 600px; width: auto; height: auto; }   /* a tall board must not fill the whole recap */
   .recap-board .ph { color: var(--ink-dim); padding: 0; }
-  #recapAudio:not(:empty) { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
-  #recapAudio audio { flex: 1; height: 36px; }
-  #recapAudio .btn { display: inline-flex; align-items: center; text-decoration: none; color: var(--chalk-mid); }
   .recap-note { margin-right: auto; align-self: center; font-size: 13px; color: var(--chalk-mid); }
   .err { color: var(--bad); font-size: 13px; margin-top: 10px; }
   .spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid var(--room-line); border-top-color: var(--amber); border-radius: 50%; animation: spin 1s linear infinite; vertical-align: -4px; margin-right: 8px; }
@@ -295,6 +312,11 @@
         </div>
       </div>
       <div class="waiting" id="waiting" hidden><p>Listening. The first items appear a few seconds after someone speaks.</p></div>
+      <div class="narr" id="narr" hidden>
+        <button class="nbtn" id="narrPause" onclick="toggleNarration()" title="Pause or resume (Space)">Pause</button>
+        <div class="narr-main"><p id="narrCaption" aria-live="polite"></p><div class="narr-ticks" id="narrTicks" title="Jump to a sentence"></div></div>
+        <div class="narr-side"><span id="narrVoice"></span><a class="nbtn" id="narrSave" download="meeting-recap.mp3" hidden>Save audio</a><button class="nbtn" onclick="stopNarration()" title="Stop (Esc)">Close</button></div>
+      </div>
       <div class="bctl">
         <button class="bbtn on" id="btnFit" onclick="setAuto(true);fitView(true)" title="Keep the whole board in view (0)">Fit board</button>
         <button class="bbtn" id="zoomPct" onclick="zoomTo(1)" title="Zoom to 100%">100%</button>
@@ -325,11 +347,10 @@
     <button class="btn" onclick="copyRecap('chat')" title="Copies a short version for Teams or Slack">Copy for chat</button>
     <button class="btn" onclick="copyBoardImage()" title="Copies the board as a picture you can paste">Copy board image</button>
     <button class="btn" onclick="downloadRecapPage()" title="One file with the recap, the board and the transcript the sources point to">Download recap page</button>
-    <button class="btn" id="btnListen" hidden onclick="listenRecap()" title="Have ElevenLabs read the recap aloud">Listen</button>
+    <button class="btn" id="btnListen" onclick="listenRecap()">Listen</button>
   </div>
   <div class="modal-body">
     <div class="recap-doc" id="recapDoc"></div>
-    <div id="recapAudio"></div>
     <h3>The board</h3>
     <div class="recap-board" id="recapBoard"></div>
   </div>
@@ -562,28 +583,23 @@ function recapChatHTML(m) {
   return '<p><b>' + esc(m.subject) + '</b></p>' + (chatLead(m) ? '<p>' + esc(chatLead(m)) + '</p>' : '')
     + (m.actions.length ? '<p><b>Actions</b></p><ul>' + m.actions.map(e => '<li>' + esc(actionLine(e)) + '</li>').join('') + '</ul>' : '');
 }
-function spokenBrief(m) {
-  const end = s => /[.!?]$/.test(s) ? s : s + '.';
-  return ['Meeting recap.', end(m.subject)].concat(m.summary.map(s => end(s.text)),
-    m.actions.length ? ['Actions.'].concat(m.actions.map(e => end((ownerLabel(e.owner) || 'No owner yet') + ': ' + e.text + (e.due ? ', by ' + e.due : '')))) : [],
-    m.questions.length ? [m.questions.length === 1 ? 'One question is still open.' : m.questions.length + ' questions are still open.'] : []).join(' ');
-}
-
 function openRecap() {
   if (!S.history.length && !S.transcript.length) return;
   stopReplay(); if (!S.following) goLive();
-  $('recapModal').classList.add('open'); $('recapAudio').innerHTML = ''; $('recapNote').textContent = '';
+  $('recapModal').classList.add('open'); $('recapNote').textContent = '';
   if (S.recap && S.fromServer && S.recapAt !== S.history.length) S.recap = null;     // more was said since the summary was written
-  const listen = S.fromServer && S.tts && !!S.sid; $('btnListen').hidden = !listen; $('btnListen').disabled = !listen;
+  const eleven = S.server && S.fromServer && S.tts && !!S.sid; $('btnListen').disabled = !S.history.length;
+  $('btnListen').title = 'Hear the recap while the board builds itself again, in ' + (eleven ? 'an ElevenLabs voice' : 'this browser\'s voice');
   R.model = recapModel(S.recap); renderRecap(); recapBoard();
   if (!S.recap && S.fromServer && S.server && S.sid) {
-    const at = S.history.length; $('recapNote').textContent = 'Writing the summary...';
+    const at = S.history.length; $('recapNote').textContent = 'Writing the summary...'; $('btnListen').disabled = true;     // Listen waits for the summary it is going to read
     fetch('/recap?sid=' + encodeURIComponent(S.sid), {method:'POST'}).then(r => r.json())
       .then(d => { if (d.error) throw new Error(d.error); S.recap = d; S.recapAt = at; $('recapNote').textContent = ''; R.model = recapModel(d); renderRecap(); })
-      .catch(e => { $('recapNote').textContent = 'The summary could not be written: ' + e.message; });
+      .catch(e => { $('recapNote').textContent = 'The summary could not be written: ' + e.message; })
+      .then(() => { $('btnListen').disabled = !S.history.length; });
   }
 }
-function closeRecap() { $('recapModal').classList.remove('open'); const a = $('recapAudio').querySelector('audio'); if (a) a.pause(); }
+function closeRecap() { $('recapModal').classList.remove('open'); }
 function renderRecap() {
   const m = R.model, doc = recapHTML(m, 'app');
   $('recapDoc').innerHTML = '<div class="recap-subject">' + esc(m.subject) + '</div><div class="recap-meta">' + esc(m.when + ', ' + m.minutes + ' min, ' + m.people.join(', ')) + '</div>'
@@ -680,15 +696,6 @@ function recapPage(fonts) {
 function downloadRecapPage() {
   fontCSS().then(fonts => { download('meeting-recap.html', recapPage(fonts), 'text/html'); $('recapNote').textContent = 'Recap page downloaded. Open it in a browser, or print it to PDF.'; });
 }
-function listenRecap() {
-  const btn = $('btnListen'); btn.disabled = true; $('recapNote').textContent = 'Asking ElevenLabs to read it...';
-  fetch('/brief/audio', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({sid:S.sid, text:spokenBrief(R.model)})})
-    .then(r => r.ok ? r.blob() : r.json().then(d => { throw new Error(d.error || 'The server answered ' + r.status); }))
-    .then(b => { const url = URL.createObjectURL(b); $('recapNote').textContent = '';
-      $('recapAudio').innerHTML = '<audio controls autoplay src="' + url + '"></audio><a class="btn" download="meeting-recap.mp3" href="' + url + '">Download audio</a>'; })
-    .catch(e => { $('recapNote').textContent = e.message; }).then(() => { btn.disabled = false; });
-}
-
 // ===== Save and open a session =====
 function saveSession() {
   download('meeting-canvas-session.json', JSON.stringify({app:'meeting-canvas', version:2, saved:new Date().toISOString(), started:S.started, duration:dur(),
@@ -711,9 +718,179 @@ function openSession(file) {
   }).catch(e => setStatus('Could not open that file: ' + e.message, false));
 }
 
+// ===== Listen: the recap spoken while the board builds itself again =====
+// The recap is cut into short pieces, each with the transcript lines it rests on. The board starts empty and every
+// piece brings in the items it is about, in place, so the picture grows as the voice goes. The items a piece
+// cites are lit, the camera frames what is on the board so far, and the piece is on screen as a caption.
+// The voice is ElevenLabs when a key is in use (the server sends the time each piece starts). Otherwise it is this
+// browser's own voice, and with no voice at all the captions simply move on at reading speed.
+const N = {on:false, segs:[], i:-1, mode:'', audio:null, marks:null, paused:false, timer:0, raf:0, run:0, cache:null, box:null};
+const hasVoice = () => 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+const SPEAK_CPS = 13;                // characters spoken per second. Most voices are a little faster, so estimates run long
+function narrDelay(say) { return Math.max(1600, say.length * 58); }       // how long a caption stays when nothing is speaking
+
+// The spoken recap stays short: about a quarter of the meeting, never more than three minutes for a meeting of
+// up to half an hour, growing to five minutes at most for an hour or longer. The answer is in seconds.
+function narrationBudget() { const D = dur(); return Math.max(60, Math.min(D * 0.25 + 30, D <= 1800 ? 180 : Math.min(300, 180 + (D - 1800) / 15))); }
+function narrationScript(m, budget) {        // what is said, in order, each piece with its sources
+  const end = s => /[.!?]$/.test(s) ? s : s + '.', cost = say => say.length / SPEAK_CPS;
+  const piece = (kind, e, say) => ({kind, say:end(say), src:e.src || [], entry:e.id});
+  const lead = [{say:'Meeting recap. ' + end(m.subject), src:[]}].concat(m.summary.map(s => ({say:end(s.text), src:s.src || []})));
+  const said = new Set(m.summary.flatMap(s => s.src || [])), fresh = e => !(e.src || []).length || !e.src.every(l => said.has(l));     // not already in the summary
+  const actions = m.actions.map(e => piece('action', e, (ownerLabel(e.owner) || 'No owner yet') + ': ' + e.text + (e.due ? ', by ' + e.due : '')));
+  const questions = m.questions.map(e => piece('question', e, 'Still open: ' + e.text));
+  const decisions = m.decisions.filter(fresh).map(e => piece('decision', e, 'Decided: ' + e.text)), risks = m.risks.filter(fresh).map(e => piece('risk', e, 'Risk: ' + e.text));
+  // What gets in first when time is short: who does what, what is still open, then the decisions and risks the
+  // summary did not mention. With no summary the decisions lead.
+  const wanted = m.summary.length ? actions.concat(questions, decisions, risks) : decisions.concat(actions, questions, risks);
+  let used = lead.reduce((n, g) => n + cost(g.say), 0), full = false; const kept = [], left = {};
+  for (const g of wanted) { if (!full && used + cost(g.say) <= budget) { kept.push(g); used += cost(g.say); } else { full = true; left[g.kind] = (left[g.kind] || 0) + 1; } }
+  const names = {action:['action', 'actions'], question:['open question', 'open questions'], decision:['decision', 'decisions'], risk:['risk', 'risks']};
+  const build = () => {              // spoken in the order of the written recap: decisions, actions, risks, open questions
+    const of = k => kept.filter(g => g.kind === k), acts = of('action').map((g, k) => k ? g : Object.assign({}, g, {say:'Actions. ' + g.say}));
+    const out = lead.concat(of('decision'), acts, of('risk'), of('question'));
+    const more = Object.keys(left).map(k => left[k] + (of(k).length ? ' more ' : ' ') + names[k][left[k] === 1 ? 0 : 1]);    // what did not fit is counted, not dropped silently
+    if (more.length) out.push({say:'Also in the record: ' + (more.length > 1 ? more.slice(0, -1).join(', ') + ' and ' : '') + more[more.length - 1] + '.', src:[]});
+    out.seconds = Math.round(out.reduce((n, g) => n + cost(g.say), 0));
+    return out;
+  };
+  let segs = build();
+  while (segs.seconds > budget && kept.length) { const g = kept.pop(); left[g.kind] = (left[g.kind] || 0) + 1; segs = build(); }     // the closing line needs room too
+  return segs;
+}
+// Which board items come in with each piece (show), and which ones it cites directly (ids, the ones that get lit).
+function planNarration(segs) {
+  const items = snapAt(S.history.length - 1).items, byId = new Map(items.map(it => [it.id, it])), taken = new Set();
+  for (const g of segs) {                           // an item arrives with the first piece that cites one of its lines
+    const lines = new Set(g.src);
+    g.ids = items.filter(it => (it.src || []).some(l => lines.has(l))).map(it => it.id);
+    g.show = g.ids.filter(id => !taken.has(id)); g.show.forEach(id => taken.add(id));
+  }
+  const gap = (it, src) => Math.min(...((it.src || []).length ? it.src : [0]).map(a => Math.min(...src.map(b => Math.abs(a - b)))));
+  for (const it of items) if (!taken.has(it.id)) {  // cited by nothing: it arrives with the piece nearest to it in the conversation
+    let best = segs.length - 1, d = Infinity; segs.forEach((g, k) => { if (g.src.length && gap(it, g.src) < d) { d = gap(it, g.src); best = k; } });
+    segs[best].show.push(it.id); taken.add(it.id);
+  }
+  segs.forEach((g, k) => { for (const id of g.show.slice()) {     // a step or a chip needs its group on the board first
+    const p = byId.get(id).parent, at = p && byId.has(p) ? segs.findIndex(x => x.show.includes(p)) : -1;
+    if (at > k) { segs[at].show.splice(segs[at].show.indexOf(p), 1); g.show.push(p); } } });
+  return segs;
+}
+
+// ----- What the screen shows for one piece -----
+function reveal(i) {                 // hide what the voice has not reached yet, and frame what it has
+  const seen = new Set(), zones = new Set(); for (let k = 0; k <= i; k++) for (const id of N.segs[k].show) seen.add(id);
+  for (const [id, r] of B.els) { r.el.classList.toggle('nhide', !seen.has(id)); if (seen.has(id)) zones.add(r.el.closest('.zone')); }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [id, ze] of B.zones) { const on = zones.has(ze), p = B.pos.get(id); ze.classList.toggle('nhide', !on);
+    if (on && p) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + ZW); y1 = Math.max(y1, p.y + p.h); } }
+  const there = id => seen.has(id) || zones.has(B.zones.get(id));
+  document.querySelectorAll('#links g[data-from]').forEach(g => g.classList.toggle('nhide', !(there(g.dataset.from) && there(g.dataset.to))));
+  N.box = x1 > x0 ? {x:x0, y:y0, w:x1 - x0, h:y1 - y0} : null;
+  if (view.auto) fitView(true);
+}
+function narrate(i) {
+  const g = N.segs[i]; if (!g) return; N.i = i; S.pinned = true;
+  B.sel = null; document.querySelectorAll('.sel,.lit,.src').forEach(n => n.classList.remove('sel', 'lit', 'src'));
+  reveal(i);
+  const cited = new Set(g.ids);     // one ring round a group is enough when the piece is about the group and what is in it
+  for (const id of g.ids) { const r = B.els.get(id), it = B.items.get(id); if (r && !(it && cited.has(it.parent))) r.el.classList.add('lit'); }
+  const lines = new Set(g.src); let line = null, entry = null;
+  for (const l of g.src) { const n = $('transcriptScroll').querySelector('.t-entry[data-i="' + l + '"]'); if (n) { n.classList.add('src'); line = line || n; } }
+  if (line) line.scrollIntoView({block:'center', behavior:'smooth'});
+  for (const e of liveEntries(snapAt(S.shown).ledger)) if (g.entry ? e.id === g.entry : (e.src || []).some(l => lines.has(l))) {
+    const x = $('recordList').querySelector('[data-entry="' + e.id + '"]'); if (x) { x.classList.add('lit'); entry = entry || x; } }
+  if (entry) entry.scrollIntoView({block:'center', behavior:'smooth'});
+  $('narrCaption').textContent = g.say;
+  [...$('narrTicks').children].forEach((b, k) => { b.className = k < i ? 'done' : k === i ? 'now' : ''; });
+}
+function narrLabels() {
+  $('narrPause').textContent = N.paused ? 'Resume' : 'Pause';
+  $('narrVoice').textContent = N.mode === 'audio' ? 'ElevenLabs voice' : N.mode === 'voice' ? 'Browser voice' : 'Captions only';
+}
+
+// ----- Starting, pausing, jumping, stopping -----
+function listenRecap() {
+  if (!S.history.length) return;
+  const segs = planNarration(narrationScript(R.model, narrationBudget())), key = segs.map(g => g.say).join(' ');
+  const play = (mode, extra) => { closeRecap(); runNarration(Object.assign({segs, mode}, extra)); };
+  const own = () => play(hasVoice() ? 'voice' : 'timed');
+  if (!(S.server && S.fromServer && S.tts && S.sid)) return own();
+  if (N.cache && N.cache.key === key) return play('audio', N.cache);        // already read once: no second charge
+  const btn = $('btnListen'); btn.disabled = true; $('recapNote').textContent = 'Asking ElevenLabs to read it...';
+  fetch('/narration', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({sid:S.sid, segments:segs.map(g => g.say)})})
+    .then(r => r.json().then(d => { if (!r.ok || d.error) throw new Error(d.error || 'The server answered ' + r.status); return d; }))
+    .then(d => { const bin = atob(d.audio), bytes = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+      if (N.cache) URL.revokeObjectURL(N.cache.url);
+      N.cache = {key, url:URL.createObjectURL(new Blob([bytes], {type:'audio/mpeg'})), times:d.marks, count:d.segments || segs.length};
+      $('recapNote').textContent = ''; play('audio', N.cache); })
+    .catch(e => { own(); setStatus('ElevenLabs could not read the recap (' + e.message + '). This is the browser\'s own voice instead.', false); })
+    .then(() => { btn.disabled = false; });
+}
+function runNarration(o) {
+  goLive(); setAuto(true);          // the whole board, as it ended; everything on it is then hidden until its piece comes
+  Object.assign(N, {on:true, segs:o.count ? o.segs.slice(0, o.count) : o.segs, mode:o.mode, i:-1, paused:false, marks:null, audio:null});
+  document.body.classList.add('narrating'); $('narr').hidden = false;
+  $('narrTicks').innerHTML = N.segs.map((g, k) => '<button data-seg="' + k + '" title="' + escAttr(g.say) + '"></button>').join('');
+  $('narrSave').hidden = o.mode !== 'audio'; if (o.mode === 'audio') $('narrSave').href = o.url;
+  narrLabels(); setStatus('Reading the recap', true);
+  if (o.mode !== 'audio') return sayPiece(0);
+  const a = N.audio = new Audio(o.url), given = Array.isArray(o.times) && o.times.length >= N.segs.length && o.times.every(t => typeof t === 'number');
+  if (given) N.marks = o.times.slice(0, N.segs.length);
+  // No times from ElevenLabs: once the length of the audio is known, give each piece a share of it by its length.
+  a.addEventListener('loadedmetadata', () => { if (!given && isFinite(a.duration)) { let n = 0; const at = N.segs.map(g => { const s = n; n += g.say.length + 1; return s; }); N.marks = at.map(s => a.duration * s / n); } });
+  a.addEventListener('timeupdate', syncAudio); a.addEventListener('ended', () => { if (N.audio === a) finishNarration(); });
+  a.addEventListener('error', () => { if (N.audio !== a) return; N.audio = null; N.mode = hasVoice() ? 'voice' : 'timed'; narrLabels(); $('narrSave').hidden = true; sayPiece(Math.max(0, N.i)); });
+  narrate(0); a.play().catch(() => { N.paused = true; narrLabels(); });      // a browser that will not start sound by itself waits for Resume
+  const loop = () => { if (N.audio !== a) return; syncAudio(); N.raf = requestAnimationFrame(loop); }; N.raf = requestAnimationFrame(loop);
+}
+function syncAudio() {               // which piece is being spoken right now
+  const m = N.marks; if (!N.on || !N.audio || !m) return;
+  const t = N.audio.currentTime + 0.06; let i = 0; while (i + 1 < m.length && m[i + 1] <= t) i++;
+  if (i !== N.i) narrate(i);
+}
+function sayPiece(i) {               // the browser's voice, or no voice: one piece at a time
+  if (!N.on) return; if (i >= N.segs.length) return finishNarration();
+  narrate(i); clearTimeout(N.timer);
+  const say = N.segs[i].say, after = ms => { const run = ++N.run; N.timer = setTimeout(() => { if (N.on && !N.paused && N.run === run) sayPiece(i + 1); }, ms); };
+  if (N.mode !== 'voice') return after(narrDelay(say));
+  const run = ++N.run, u = N.utter = new SpeechSynthesisUtterance(say), silent = () => { N.mode = 'timed'; narrLabels(); after(narrDelay(say)); };
+  const voices = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)), v = voices.find(v => /natural/i.test(v.name)) || voices.find(v => /google us/i.test(v.name)) || voices.find(v => v.default) || voices[0];
+  if (v) u.voice = v; let started = false;
+  u.onstart = () => { started = true; };
+  u.onend = () => { if (N.on && !N.paused && N.run === run) sayPiece(i + 1); };
+  u.onerror = e => { if (N.run === run && e.error !== 'canceled' && e.error !== 'interrupted') silent(); };
+  const speak = () => { if (!N.on || N.run !== run) return; speechSynthesis.speak(u);
+    // Some browsers have no voice installed, say nothing and never report it. After a moment, carry on with captions.
+    N.timer = setTimeout(() => { if (!started && N.on && N.run === run) { speechSynthesis.cancel(); silent(); } }, 2500); };
+  // A sentence spoken in the same breath as a cancel can get lost, so after cutting one off wait a moment.
+  if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); N.timer = setTimeout(speak, 90); } else speak();
+}
+function toggleNarration() {
+  if (!N.on) return; N.paused = !N.paused; narrLabels();
+  if (N.audio) return void (N.paused ? N.audio.pause() : N.audio.play().catch(() => { N.paused = true; narrLabels(); }));
+  if (N.paused) { N.run++; clearTimeout(N.timer); if (hasVoice()) speechSynthesis.cancel(); } else sayPiece(N.i);      // resuming starts the sentence again
+}
+function jumpNarration(i) {
+  if (!N.on || !N.segs[i]) return;
+  if (N.audio) { if (N.marks) { N.audio.currentTime = N.marks[i] + 0.01; narrate(i); } return; }
+  N.paused = false; narrLabels(); sayPiece(i);
+}
+function finishNarration() { stopNarration(); setStatus('That was the recap. Listen again from Recap.', false); }
+function stopNarration(quiet) {      // quiet: leave the board where it is, because something else is about to move it
+  if (!N.on) return; N.on = false; N.run++; clearTimeout(N.timer); cancelAnimationFrame(N.raf);
+  if (N.audio) { N.audio.pause(); N.audio = null; }
+  if (hasVoice()) speechSynthesis.cancel();
+  $('narr').hidden = true; document.body.classList.remove('narrating'); clearSelection(); N.box = null;
+  document.querySelectorAll('.nhide').forEach(n => n.classList.remove('nhide'));
+  if (S.mode !== 'live' && S.mode !== 'demo') setStatus('Ready', false);
+  if (!quiet) goLive(); else if (view.auto) fitView(true);
+}
+
 // ===== Demo: a scripted meeting that needs no server and no keys =====
 // {t, s, say} is a line of transcript. {t, agent, lens, src, draw} is one agent finishing one job on the lines in src:
-//   the board agent   z zones [id, name, color], i items [id, label, visual, zone, detail, parent, type, order], m changes [id, field, value], tp topics [name, weight]
+//   the board agent   z zones [id, name, color], i items [id, label, visual, zone, detail, parent, type, order, lines], m changes [id, field, value], tp topics [name, weight]
+//                     (lines: the lines an item came from, when that is not all of src)
 //   the links agent   c connectors [from, to, label, style]
 //   the record agent  l new entries [id, kind, text, owner, due, lines], u changes [id, {fields}, lines], names {speaker: name}
 // The board and record agents start on the same lines at the same moment. The links agent follows the board agent.
@@ -723,18 +900,18 @@ const DEMO = [
   {t:10.5, agent:1, lens:'record', src:[0, 1], draw:{l:[['r1', 'risk', 'West region runs out of cordless drill kits before Black Friday', '', '', [0]],
     ['n2', 'number', 'Dallas has nine days of supply', '', '', [1]], ['n3', 'number', 'Chicago is holding 40% excess stock', '', '', [1]]]}},
   {t:11.5, agent:0, lens:'board', src:[0, 1], draw:{z:[['stand', 'Where we stand', 'red']],
-    i:[['inv', 'Inventory position', 'chart', 'stand', 'Stock is in the wrong place, not short overall', '', 'group'],
-       ['dal', 'Dallas DC', 'warehouse', 'stand', 'Nine days of supply left', 'inv'], ['chi', 'Chicago DC', 'warehouse', 'stand', '40% excess stock', 'inv'],
-       ['bf', 'Black Friday demand', 'calendar', 'stand', 'The West region peaks that week']],
+    i:[['inv', 'Inventory position', 'chart', 'stand', 'Stock is in the wrong place, not short overall', '', 'group', 0, [1]],
+       ['dal', 'Dallas DC', 'warehouse', 'stand', 'Nine days of supply left', 'inv', '', 0, [1]], ['chi', 'Chicago DC', 'warehouse', 'stand', '40% excess stock', 'inv', '', 0, [1]],
+       ['bf', 'Black Friday demand', 'calendar', 'stand', 'The West region peaks that week', '', '', 0, [0]]],
     tp:[['Stock imbalance', .9]]}},
   {t:14, s:0, say:'So we have two levers. Move stock out of Chicago, or pull the Monterrey production run forward.'},
   {t:21, s:2, say:'Moving stock is faster. Count it, book the trucks, ship, and it is on the dock in four days.'},
   {t:24.5, agent:1, lens:'record', src:[2, 3], draw:{l:[['n4', 'number', 'Moving stock takes four days, dock to dock', '', '', [3]]]}},
   {t:26, agent:0, lens:'board', src:[2, 3], draw:{z:[['move', 'Lever 1: Move stock', 'blue']],
     i:[['xfer', 'Chicago to Dallas transfer', 'truck', 'move', 'Fastest option: four days dock to dock', '', 'group'],
-       ['s1', 'Cycle count Chicago', 'checkmark', 'move', 'Confirm the excess is really there', 'xfer', 'step', 1],
-       ['s2', 'Book two truckloads', 'truck', 'move', 'Needs a carrier with capacity that week', 'xfer', 'step', 2],
-       ['s3', 'Ship and receive in Dallas', 'package', 'move', 'On the dock in four days', 'xfer', 'step', 3]],
+       ['s1', 'Cycle count Chicago', 'checkmark', 'move', 'Confirm the excess is really there', 'xfer', 'step', 1, [3]],
+       ['s2', 'Book two truckloads', 'truck', 'move', 'Needs a carrier with capacity that week', 'xfer', 'step', 2, [3]],
+       ['s3', 'Ship and receive in Dallas', 'package', 'move', 'On the dock in four days', 'xfer', 'step', 3, [3]]],
     tp:[['Stock imbalance', .85], ['Transfer plan', .7]]}},
   {t:27.5, agent:2, lens:'links', src:[2, 3], draw:{c:[['chi', 'xfer', 'feeds']]}},
   {t:29, s:1, say:'Pulling Monterrey forward means overtime, about eighteen thousand dollars, and it still lands a week later.'},
@@ -742,8 +919,8 @@ const DEMO = [
   {t:39.5, agent:1, lens:'record', src:[4, 5], draw:{l:[['d5', 'decision', 'Move stock first. Pulling production forward is the backup.', '', '', [5]],
     ['n6', 'number', 'Overtime at Monterrey would cost about $18,000', '', '', [4]]]}},
   {t:40.5, agent:0, lens:'board', src:[4, 5], draw:{z:[['pull', 'Lever 2: Pull production forward', 'purple']],
-    i:[['mty', 'Monterrey plant', 'factory', 'pull', 'The run could move up one week'], ['ot', 'Overtime cost', 'money', 'pull', 'About $18,000'],
-       ['late', 'Lands a week later', 'clock', 'pull', 'Slower than moving stock']],
+    i:[['mty', 'Monterrey plant', 'factory', 'pull', 'The run could move up one week', '', '', 0, [2, 4]], ['ot', 'Overtime cost', 'money', 'pull', 'About $18,000', '', '', 0, [4]],
+       ['late', 'Lands a week later', 'clock', 'pull', 'Slower than moving stock', '', '', 0, [4]]],
     tp:[['Transfer plan', .8], ['Production backup', .6], ['Stock imbalance', .5]]}},
   {t:43, s:2, say:'The risk is carrier capacity. Someone still has to confirm trucks for that week.'},
   {t:49, s:1, say:'And if the Chicago count comes in short, the whole plan slips. When was that stock last counted?'},
@@ -751,7 +928,7 @@ const DEMO = [
     ['a8', 'action', 'Confirm trucks for the transfer week', '', '', [6]], ['r9', 'risk', 'A short count in Chicago would delay the whole plan', '', '', [7]],
     ['q10', 'question', 'When was the Chicago stock last counted?', '', '', [7]]]}},
   {t:53.5, agent:0, lens:'board', src:[6, 7], draw:{z:[['risk', 'Risks', 'amber']],
-    i:[['cap', 'Carrier capacity', 'warning', 'risk', 'No trucks confirmed for that week'], ['cnt', 'Count accuracy', 'question', 'risk', 'A short count in Chicago delays everything']],
+    i:[['cap', 'Carrier capacity', 'warning', 'risk', 'No trucks confirmed for that week', '', '', 0, [6]], ['cnt', 'Count accuracy', 'question', 'risk', 'A short count in Chicago delays everything', '', '', 0, [7]]],
     tp:[['Carrier risk', .9], ['Transfer plan', .7], ['Production backup', .4]]}},
   {t:55, agent:2, lens:'links', src:[6, 7], draw:{c:[['cap', 's2', 'blocks', 'dashed']]}},
   {t:56, s:0, say:'Sarah, can you own the carrier call?'},
@@ -764,15 +941,16 @@ const DEMO = [
   {t:69, agent:1, lens:'links', src:[8, 9], draw:{c:[['a1', 'cap', 'resolves']]}},
   {t:70, agent:3, lens:'record', src:[10, 11], draw:{l:[['a11', 'action', 'Start the cycle count in Chicago', 'Speaker 3', 'tomorrow morning', [10]],
     ['a12', 'action', 'Trigger the Monterrey run if the trucks fall through', '', 'Monday', [11]]]}},
-  {t:71, agent:2, lens:'board', src:[10, 11], draw:{i:[['a2', 'Start the cycle count', 'calendar', 'own', 'Tomorrow morning'], ['go', 'Go or no-go on Monday', 'flag', 'pull', 'Triggered only if the trucks fall through']],
+  {t:71, agent:2, lens:'board', src:[10, 11], draw:{i:[['a2', 'Start the cycle count', 'calendar', 'own', 'Tomorrow morning', '', '', 0, [10]], ['go', 'Go or no-go on Monday', 'flag', 'pull', 'Triggered only if the trucks fall through', '', '', 0, [11]]],
     m:[['s1', 'detail', 'Starts tomorrow morning']], tp:[['Carrier risk', .8], ['Owners and dates', .7], ['Production backup', .5]]}},
   {t:74}
 ];
 // What the server would write for this meeting: a subject line, the bottom line with its sources, and a chat version.
 const DEMO_RECAP = {subject:'Drill kits: move Chicago stock to Dallas first',
-  summary:[{text:'Dallas has nine days of drill kit supply left while Chicago holds 40% excess, so stock moves from Chicago to Dallas first, which takes four days.', src:[1, 3, 5]},
+  summary:[{text:'Dallas has nine days of drill kit supply left while Chicago holds 40% excess.', src:[1]},
+    {text:'Stock moves from Chicago to Dallas first, which takes four days.', src:[3, 5]},
     {text:'Pulling the Monterrey run forward is the backup, at about $18,000 in overtime and a week slower.', src:[4, 5]},
-    {text:'The transfer depends on trucks that are not confirmed yet. Sarah will have an answer by Friday, and if they fall through, Monterrey is triggered on Monday.', src:[6, 9, 11]}],
+    {text:'The transfer depends on trucks that are not confirmed yet: Sarah will have an answer by Friday, and if they fall through, Monterrey is triggered on Monday.', src:[6, 9, 11]}],
   chat:'Drill kits: we move Chicago excess to Dallas first (four days). Monterrey overtime, about $18K, is the backup. Sarah confirms trucks by Friday. If they fall through we trigger Monterrey on Monday, and nobody owns that call yet.'};
 
 function playDemo() {
@@ -796,7 +974,7 @@ function playDemo() {
     } else if (ev.draw) {
       const d = ev.draw;
       for (const z of d.z || []) st.zones.push({id:z[0], name:z[1], color:z[2]});
-      for (const it of d.i || []) st.items.push({id:it[0], label:it[1], visual:it[2], zone:it[3], detail:it[4] || '', parent:it[5] || '', item_type:it[6] || 'item', order:it[7] || 0, src:ev.src.slice(), speakers:who(ev.src), t:ev.t});
+      for (const it of d.i || []) st.items.push({id:it[0], label:it[1], visual:it[2], zone:it[3], detail:it[4] || '', parent:it[5] || '', item_type:it[6] || 'item', order:it[7] || 0, src:(it[8] || ev.src).slice(), speakers:who(it[8] || ev.src), t:ev.t});
       for (const c of d.c || []) st.connectors.push({from:c[0], to:c[1], label:c[2] || '', style:c[3] || 'solid'});
       for (const m of d.m || []) { const it = st.items.find(x => x.id === m[0]); if (it) it[m[1]] = m[2]; }
       for (const e of d.l || []) st.ledger.push({id:e[0], kind:e[1], text:e[2], owner:e[3] || '', due:e[4] || '', note:'', status:'open', src:e[5], speakers:who(e[5]), t:S.transcript[e[5][0]].t});
@@ -810,7 +988,7 @@ function playDemo() {
     if (i >= DEMO.length) {
       agents[3].status = 'offline'; status();       // the extra agent goes back to sleep once it is quiet
       S.lastT = ev.t; S.mode = 'review'; S.recap = DEMO_RECAP;
-      setStatus('Demo finished. Press Recap, or drag the timeline.', false); drawTimeline(); refreshButtons(); return;
+      setStatus('Demo finished. Press Recap, then Listen.', false); drawTimeline(); refreshButtons(); return;
     }
     S.demoTimer = setTimeout(next, (DEMO[i].t - ev.t) * 1000 / speed);
   };
@@ -844,6 +1022,7 @@ const nowT = () => S.mode === 'live' ? (Date.now() - S.t0) / 1000 : S.lastT;
 const dur = () => Math.max(S.lastT, S.mode === 'live' ? nowT() : 0, 0.001);
 
 function resetSession(mode) {
+  stopNarration(true); if (N.cache) { URL.revokeObjectURL(N.cache.url); N.cache = null; }
   stopReplay(); clearTimeout(S.demoTimer); S.demoRun = (S.demoRun || 0) + 1;
   // fromServer: only a meeting this page recorded is one the server can write a summary for or export
   Object.assign(S, {mode, transcript:[], history:[], pool:new Map(), lpool:new Map(), names:{}, mine:{}, seen:new Map(), following:true, cur:0, shown:-1,
@@ -1032,11 +1211,12 @@ function setView(x, y, k, animate) {
   vp.style.backgroundSize = 26 * k + 'px ' + 26 * k + 'px'; vp.style.backgroundPosition = x + 'px ' + y + 'px';
   $('zoomPct').textContent = Math.round(k * 100) + '%';
 }
+// Normally the whole board. While the recap is read: the part of the board that is showing so far, with room left for the caption bar.
 function fitView(animate) {
-  const vp = $('viewport'), vw = vp.clientWidth, vh = vp.clientHeight;
+  const vp = $('viewport'), vw = vp.clientWidth, vh = vp.clientHeight - (N.on ? 112 : 0), b = (N.on && N.box) || {x:0, y:0, w:B.w, h:B.h};
   if (!B.w) return setView(0, 0, 1, false);
-  const k = clamp(Math.min((vw - 2 * PAD) / B.w, (vh - 2 * PAD) / B.h), 0.3, 1.2);
-  setView((vw - B.w * k) / 2, Math.max(PAD * .6, (vh - B.h * k) / 2), k, animate);
+  const k = clamp(Math.min((vw - 2 * PAD) / b.w, (vh - 2 * PAD) / b.h), 0.3, 1.2);
+  setView((vw - b.w * k) / 2 - b.x * k, Math.max(PAD * .6, (vh - b.h * k) / 2) - b.y * k, k, animate);
 }
 function setAuto(on) { view.auto = on; $('btnFit').classList.toggle('on', on); }
 function zoomTo(k) { const vp = $('viewport'), cx = vp.clientWidth / 2, cy = vp.clientHeight / 2, f = k / view.k; setAuto(false); setView(cx - (cx - view.x) * f, cy - (cy - view.y) * f, k, true); }
@@ -1171,11 +1351,12 @@ function seek(t, animate) {
   if (h !== S.shown) show(h, animate && h > S.shown); else markTranscript();
   drawTimeline();
 }
-function goLive() { stopReplay(); S.following = true; S.cur = dur(); show(S.history.length - 1, false); drawTimeline(); scrollTranscript(); }
+function goLive() { stopNarration(true); stopReplay(); S.following = true; S.cur = dur(); show(S.history.length - 1, false); drawTimeline(); scrollTranscript(); }
 function stopReplay() { S.playing = false; cancelAnimationFrame(S.raf); $('btnPlay').textContent = 'Replay'; }
 function replay() {                // plays the whole meeting back in about 25 seconds
   if (S.playing) return stopReplay();
   if (!S.history.length) return;
+  stopNarration(true);
   const T = dur(), speed = Math.max(1, T / 25); let t = S.following || S.cur >= T - 0.05 ? 0 : S.cur, last = performance.now();
   if (t === 0) seek(0, false);
   S.playing = true; $('btnPlay').textContent = 'Pause';
@@ -1289,13 +1470,16 @@ function triggerExtraction() { if (ws && ws.readyState === WebSocket.OPEN) ws.se
     const en = e.target.closest('[data-entry]'), x = en && liveEntries(snapAt(S.shown).ledger).find(v => v.id === en.dataset.entry); if (x) gotoLines(x.src);
   });
   $('recapModal').addEventListener('pointerdown', e => { if (e.target === $('recapModal')) closeRecap(); });
-  const scrubTo = e => { const r = track.getBoundingClientRect(); stopReplay(); seek(clamp((e.clientX - r.left) / r.width, 0, 1) * dur(), false); };
+  $('narrTicks').addEventListener('click', e => { const b = e.target.closest('[data-seg]'); if (b) { b.blur(); jumpNarration(+b.dataset.seg); } });
+  const scrubTo = e => { const r = track.getBoundingClientRect(); stopNarration(true); stopReplay(); seek(clamp((e.clientX - r.left) / r.width, 0, 1) * dur(), false); };
   track.addEventListener('pointerdown', e => { if (!S.history.length) return; scrub = true; track.setPointerCapture(e.pointerId); scrubTo(e); });
   track.addEventListener('pointermove', e => { if (scrub) scrubTo(e); });
   track.addEventListener('pointerup', () => scrub = false); track.addEventListener('pointercancel', () => scrub = false);
   $('fileOpen').addEventListener('change', e => { if (e.target.files[0]) openSession(e.target.files[0]); e.target.value = ''; });
   document.addEventListener('keydown', e => {
     if (e.target.closest('input,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (N.on && e.key === 'Escape') { e.preventDefault(); return stopNarration(); }
+    if (N.on && e.key === ' ' && !e.target.closest('button,a')) { e.preventDefault(); return toggleNarration(); }     // on a button, Space presses that button
     if (e.key === 'Escape') { clearSelection(); closeRecap(); closeSetup(); }
     else if (e.key === 'f' || e.key === 'F') toggleFocus();
     else if (e.key === '0') { setAuto(true); fitView(true); }

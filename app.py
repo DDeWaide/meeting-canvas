@@ -1038,35 +1038,69 @@ async def recap(sid: str = ""):
     return {"subject": subject, "summary": summary, "chat": " ".join(str(out.get("chat") or "").split())[:600]}
 
 
-def eleven_speech(key, text):
-    """Text to speech through ElevenLabs. Returns MP3 bytes."""
+def _eleven_tts(key, path, text, accept):
     req = urllib.request.Request(
-        f"https://api.elevenlabs.io/v1/text-to-speech/{ELEVENLABS_VOICE_ID}?output_format=mp3_44100_128",
+        f"https://api.elevenlabs.io/v1/text-to-speech/{ELEVENLABS_VOICE_ID}{path}?output_format=mp3_44100_128",
         data=json.dumps({"text": text, "model_id": ELEVENLABS_MODEL}).encode("utf-8"),
-        headers={"xi-api-key": key, "Content-Type": "application/json", "Accept": "audio/mpeg"}, method="POST")
+        headers={"xi-api-key": key, "Content-Type": "application/json", "Accept": accept}, method="POST")
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return r.read()
+
+
+def eleven_speech(key, text):
+    """Text to speech through ElevenLabs. Returns the MP3 bytes and, when ElevenLabs sends them, the time each
+    character is spoken, which is what lets the page move the board in step with the voice."""
     try:
-        with urllib.request.urlopen(req, timeout=120) as r:
-            return r.read()
+        try:
+            d = json.loads(_eleven_tts(key, "/with-timestamps", text, "application/json"))
+            return base64.b64decode(d["audio_base64"]), d.get("alignment") or d.get("normalized_alignment")
+        except urllib.error.HTTPError as e:
+            if e.code not in (400, 404, 405, 422): raise
+            # This voice model will not give timings. Plain audio still works; the page then shares the time out by length.
+            return _eleven_tts(key, "", text, "audio/mpeg"), None
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:240]}")
 
 
-@app.post("/brief/audio")
-async def brief_audio(request: Request):
-    """The recap read aloud. The page sends the text it wants spoken."""
+def segment_starts(segments, alignment):
+    """When each segment starts in the audio, in seconds, from ElevenLabs' per-character times.
+    None when there is nothing to go by; the page then gives each segment a share of the audio by its length."""
+    try:
+        chars, starts = alignment["characters"], alignment["character_start_times_seconds"]
+        if not chars or len(chars) != len(starts): return None
+        owner = [k for k, c in enumerate(chars) for _ in range(max(1, len(c)))]     # position in the spoken text -> which time
+        spoken, text, out, pos, at = "".join(c or " " for c in chars), " ".join(segments), [], 0, 0
+        for seg in segments:
+            if len(spoken) == len(text): k = pos                     # one time per character of exactly what was sent
+            else:                                                    # times for a rewritten text ("$18" read as words): find where this segment starts in it
+                k = spoken.find(seg[:12], at)
+                if k < 0: k = round(pos / max(1, len(text)) * len(spoken))
+            at = min(max(k, at), len(owner) - 1)                     # never earlier than the segment before
+            out.append(round(float(starts[owner[at]]), 3)); pos += len(seg) + 1
+        return out
+    except Exception:
+        return None
+
+
+@app.post("/narration")
+async def narration(request: Request):
+    """The recap read aloud, with the moment each sentence starts. The page sends the sentences it wants spoken."""
     try: body = await request.json()
     except Exception: body = {}
-    s = session_for(body.get("sid") if isinstance(body, dict) else "")
+    body = body if isinstance(body, dict) else {}
+    s = session_for(body.get("sid"))
     if not s: return _gone()
-    text = " ".join(str(body.get("text") or "").split())[:3000]
-    if not text: return JSONResponse({"error": "There is no recap to read yet."}, status_code=400)
+    segments = [" ".join(str(x).split()) for x in (body.get("segments") if isinstance(body.get("segments"), list) else [])]
+    segments = [x for x in segments if x][:40]
+    while segments and sum(len(x) + 1 for x in segments) > 4000: segments.pop()      # one request of a sensible size
+    if not segments: return JSONResponse({"error": "There is no recap to read yet."}, status_code=400)
     if not s.eleven_key:
-        return JSONResponse({"error": "Add an ElevenLabs API key to hear the recap."}, status_code=400)
+        return JSONResponse({"error": "Add an ElevenLabs API key to hear the recap in an ElevenLabs voice."}, status_code=400)
     try:
-        audio = await asyncio.to_thread(eleven_speech, s.eleven_key, text)
+        audio, alignment = await asyncio.to_thread(eleven_speech, s.eleven_key, " ".join(segments))
     except Exception as e:
         return JSONResponse({"error": f"ElevenLabs: {e}"}, status_code=502)
-    return Response(content=audio, media_type="audio/mpeg")
+    return {"audio": base64.b64encode(audio).decode("ascii"), "marks": segment_starts(segments, alignment), "segments": len(segments)}
 
 
 # -- Diagram Export (Draw.io format) -------------------------
