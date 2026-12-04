@@ -12,7 +12,8 @@ EXPOSE 8000
 
 # API keys can be set via env vars for private use,
 # or left empty for "bring your own key" hosted mode
-ENV DEEPGRAM_API_KEY=""
 ENV ANTHROPIC_API_KEY=""
+ENV ELEVENLABS_API_KEY=""
+ENV DEEPGRAM_API_KEY=""
 
 CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]

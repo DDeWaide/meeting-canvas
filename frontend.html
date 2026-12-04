@@ -29,8 +29,8 @@
 
   .app { display: grid; grid-template-columns: 300px minmax(0, 1fr) 290px; grid-template-rows: 56px minmax(0, 1fr); height: 100vh; transition: grid-template-columns .35s var(--ease); }
   body.focus .app { grid-template-columns: 0 minmax(0, 1fr) 0; }
-  @media (max-width: 1180px) { .app { grid-template-columns: 280px minmax(0, 1fr) 0; } }
-  @media (max-width: 820px) { .app { grid-template-columns: 0 minmax(0, 1fr) 0; } }
+  @media (max-width: 1240px) { .app { grid-template-columns: 264px minmax(0, 1fr) 256px; } }
+  @media (max-width: 980px) { .app { grid-template-columns: 0 minmax(0, 1fr) 0; } }
 
   /* Top bar */
   .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding: 0 16px 0 18px; min-width: 0; }
@@ -39,7 +39,7 @@
   .status span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .status-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--chalk-dim); }
   .status-dot.live { background: var(--bad); box-shadow: 0 0 0 4px #ef7b6333; }
-  .actions { display: flex; gap: 6px; }
+  .actions { display: flex; gap: 6px; flex: none; }
   .btn { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--room-line); background: transparent; color: var(--chalk-mid); font-size: 13px; white-space: nowrap; }
   .btn:hover:not(:disabled) { background: var(--room-3); color: var(--chalk); }
   .btn:disabled { opacity: .38; cursor: default; }
@@ -59,13 +59,14 @@
   .cap-cell { flex: 1; height: 24px; border-radius: 6px; border: 1px solid var(--room-line); position: relative; overflow: hidden; display: grid; place-items: center; font-size: 11px; color: var(--chalk-dim); font-variant-numeric: tabular-nums; transition: border-color .3s, opacity .3s; }
   .cap-cell.offline { opacity: .3; }
   .cap-cell.idle { border-color: var(--ok); color: var(--ok); }
-  .cap-cell.working { border-color: var(--warn); color: var(--warn); }
-  .cap-cell.working::before { content: ''; position: absolute; inset: 0; background: var(--warn); opacity: .22; transform-origin: left; animation: work 1.2s ease-in-out infinite; }
+  .cap-cell.working { border-color: var(--job, var(--warn)); color: var(--job, var(--warn)); }
+  .cap-cell.working::before { content: ''; position: absolute; inset: 0; background: var(--job, var(--warn)); opacity: .22; transform-origin: left; animation: work 1.2s ease-in-out infinite; }
   @keyframes work { 0%, 100% { transform: scaleX(.12); } 50% { transform: scaleX(.92); } }
   .cap-cell.cooldown { border-color: #6fb7c9; color: #6fb7c9; }
   .cap-cell.initializing { border-color: #b89cf0; color: #b89cf0; }
   .arow { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; padding: 1px 0; }
   .arow b { font-weight: 700; }
+  .arow.bad { color: var(--bad); }
   .arow span { margin-left: auto; color: var(--chalk-dim); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 8px 18px 6px; }
   .metric { font-size: 11.5px; color: var(--chalk-dim); }
@@ -75,18 +76,42 @@
   .t-entry { padding: 5px 8px 6px 10px; border-left: 3px solid var(--sp, #888); margin-bottom: 6px; border-radius: 0 6px 6px 0; cursor: pointer; transition: opacity .25s, background .25s; }
   .t-entry:hover { background: var(--room-2); }
   .t-head { display: flex; justify-content: space-between; font-size: 12px; }
-  .t-speaker { font-weight: 700; color: var(--sp); }
+  .t-speaker { font-weight: 700; color: var(--sp); cursor: text; border-bottom: 1px dashed transparent; }
+  .t-speaker:hover { border-bottom-color: var(--sp); }
+  .rename { font: inherit; font-weight: 700; width: 168px; height: 20px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--sp); background: var(--room); color: var(--chalk); }
+  .engine { font-size: 12px; color: var(--chalk-dim); padding: 0 18px 8px; margin-top: -4px; }
   .t-head time { color: var(--chalk-dim); font-variant-numeric: tabular-nums; }
   .t-text { font-size: 14px; color: var(--chalk); }
   .t-entry.future { opacity: .28; }
   .t-entry.src { background: #ffe14d2e; }
+  .ping { animation: ping 1.6s ease-out; }
+  @keyframes ping { 0%, 55% { box-shadow: 0 0 0 2px var(--hi); } 100% { box-shadow: 0 0 0 2px transparent; } }
   .interim { font-style: italic; color: var(--chalk-dim); padding: 0 8px 0 13px; min-height: 1.45em; }
 
   .list { padding: 0 18px 10px; display: flex; flex-direction: column; gap: 9px; }
-  .note { font-size: 13.5px; color: var(--chalk); padding-left: 11px; border-left: 3px solid var(--k, #888); }
-  .note small { display: block; font-size: 12px; font-weight: 700; color: var(--k); }
-  .amb { font-size: 13.5px; padding: 8px 10px; border-radius: 8px; border: 1px solid #f0c75a66; background: #f0c75a14; }
-  .amb small { display: block; font-size: 12.5px; color: var(--chalk-mid); margin-top: 2px; }
+  .entry { font-size: 13.5px; color: var(--chalk); padding: 2px 6px 4px 11px; border-left: 3px solid var(--k, #888); border-radius: 0 6px 6px 0; cursor: pointer; }
+  .entry:hover { background: var(--room-2); }
+  .entry.lit { background: #ffe14d2e; box-shadow: none; }
+  .entry.closed .etext { color: var(--chalk-dim); text-decoration: line-through; }
+  .enote { font-size: 12.5px; color: var(--chalk-mid); }
+  .emeta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 5px; }
+  .chip-who, .chip-due, .chip-gap, .chip-done { font-size: 11.5px; line-height: 18px; padding: 0 8px; border-radius: 999px; white-space: nowrap; }
+  .chip-who { background: color-mix(in srgb, var(--k) 24%, transparent); color: var(--chalk); font-weight: 700; }
+  .chip-due { border: 1px solid var(--room-line); color: var(--chalk-mid); }
+  .chip-gap { border: 1px dashed var(--warn); color: var(--warn); }
+  .chip-done { background: var(--room-3); color: var(--chalk-mid); }
+  /* A citation: when it was said. Clicking it goes to that line of the transcript. */
+  .cites { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; vertical-align: 1px; }
+  .emeta .cites { margin-left: auto; }
+  .cite { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px 0 6px; border-radius: 6px; border: 1px solid var(--room-line); background: transparent;
+    color: var(--chalk-mid); font: inherit; font-size: 11.5px; line-height: 1; font-variant-numeric: tabular-nums; text-decoration: none; cursor: pointer; }
+  .cite::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--sp, var(--chalk-dim)); }
+  .cite:hover { border-color: var(--hi); color: var(--chalk); }
+  .more { font-size: 11.5px; color: var(--chalk-dim); }
+  .wrapup { margin: 12px 14px 2px 18px; padding: 10px 12px 11px; border-radius: 10px; border: 1px solid #f0c75a66; background: #f0c75a14; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+  .wrapup b { font-family: var(--display); font-size: 14.5px; color: var(--warn); margin-bottom: 1px; }
+  .wrapup button { background: none; border: none; padding: 0; font-size: 13.5px; color: var(--chalk); text-align: left; text-decoration: underline; text-decoration-color: #f0c75a80; text-underline-offset: 3px; }
+  .wrapup button:hover { text-decoration-color: var(--warn); }
   .topic { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: 10px; align-items: center; font-size: 13px; }
   .topic span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .bar { height: 4px; border-radius: 2px; background: var(--room-3); }
@@ -197,7 +222,25 @@
   .modal-body label { display: block; font-size: 13px; color: var(--chalk); margin: 12px 0 5px; }
   .modal-body input { width: 100%; height: 38px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--room-line); background: var(--room); color: var(--chalk); font: inherit; }
   .modal-body a { color: var(--amber); }
+  .modal-body h3 { font-family: var(--display); font-size: 16px; color: var(--chalk); margin: 18px 0 6px; }
+  .modal-body .hint { font-size: 13px; color: var(--chalk-dim); margin: 12px 0 0; }
   .modal-footer { padding: 12px 20px; border-top: 1px solid var(--room-line); display: flex; justify-content: flex-end; gap: 8px; }
+  .modal.recap { width: 800px; }
+  .share { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 20px; border-bottom: 1px solid var(--room-line); }
+  .recap-subject { font-family: var(--display); font-size: 23px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; color: var(--chalk); }
+  .recap-meta { font-size: 12.5px; color: var(--chalk-dim); margin: 4px 0 14px; }
+  .recap-doc p, .recap-doc li, .recap-doc td { color: var(--chalk); }
+  .recap-doc table { border-collapse: collapse; width: 100%; }
+  .recap-doc th { text-align: left; font-size: 12px; font-weight: 400; color: var(--chalk-dim); padding: 0 14px 4px 0; }
+  .recap-doc td { padding: 6px 14px 6px 0; border-top: 1px solid var(--room-line); vertical-align: top; }
+  .recap-doc td i { color: var(--warn); font-style: normal; }
+  .recap-board { border-radius: 10px; overflow: hidden; background: var(--board); min-height: 72px; display: grid; place-items: center; }
+  .recap-board img { display: block; max-width: 100%; max-height: 600px; width: auto; height: auto; }   /* a tall board must not fill the whole recap */
+  .recap-board .ph { color: var(--ink-dim); padding: 0; }
+  #recapAudio:not(:empty) { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+  #recapAudio audio { flex: 1; height: 36px; }
+  #recapAudio .btn { display: inline-flex; align-items: center; text-decoration: none; color: var(--chalk-mid); }
+  .recap-note { margin-right: auto; align-self: center; font-size: 13px; color: var(--chalk-mid); }
   .err { color: var(--bad); font-size: 13px; margin-top: 10px; }
   .spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid var(--room-line); border-top-color: var(--amber); border-radius: 50%; animation: spin 1s linear infinite; vertical-align: -4px; margin-right: 8px; }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -211,12 +254,13 @@
     <div class="logo">Meeting Canvas</div>
     <div class="status"><span class="status-dot" id="statusDot"></span><span id="statusText">Ready</span></div>
     <div class="actions">
-      <button class="btn" id="btnDemo" onclick="playDemo()">Watch the demo</button>
-      <button class="btn" id="btnOpen" onclick="document.getElementById('fileOpen').click()">Open session</button>
-      <button class="btn" id="btnSave" disabled onclick="saveSession()">Save session</button>
-      <button class="btn" id="btnExport" disabled onclick="exportDiagram()">Export to draw.io</button>
-      <button class="btn" id="btnSummary" disabled onclick="requestSummary()">Summarize</button>
-      <button class="btn" id="btnExtract" disabled onclick="triggerExtraction()" title="Send what has been said so far to an agent now">Extract now</button>
+      <button class="btn" id="btnDemo" onclick="playDemo()" title="Play a scripted meeting. It needs no keys">Demo</button>
+      <button class="btn" id="btnOpen" onclick="document.getElementById('fileOpen').click()" title="Open a saved session file">Open</button>
+      <button class="btn" id="btnSave" disabled onclick="saveSession()" title="Save this meeting to a file you can open again">Save</button>
+      <button class="btn" id="btnExport" disabled onclick="exportDiagram()" title="Download the board as a draw.io file">Export to draw.io</button>
+      <button class="btn" id="btnRecap" disabled onclick="openRecap()" title="A recap that is ready to send, with the board in it">Recap</button>
+      <button class="btn" id="btnExtract" disabled onclick="triggerExtraction()" title="Send what has been said so far to the agents now">Extract now</button>
+      <button class="btn" id="btnKeys" disabled onclick="openSetup()" title="Enter or change your API keys">Keys</button>
       <button class="btn rec" id="btnRecord" onclick="toggleRecording()">Start recording</button>
       <input type="file" id="fileOpen" accept=".json,application/json" hidden>
     </div>
@@ -232,6 +276,7 @@
       <div class="metric"><b id="mExtractions">0</b>calls</div>
     </div>
     <h2>Transcript <span id="utteranceCount"></span></h2>
+    <div class="engine" id="engineLine" hidden></div>
     <div class="transcript scroll" id="transcriptScroll">
       <div class="ph" id="transcriptEmpty" style="padding-left:0">What people say appears here, line by line.</div>
       <div class="interim" id="interim"></div>
@@ -243,7 +288,7 @@
       <div id="board"><svg id="links" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arrow" viewBox="0 -5 10 10" refX="8.5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,-4 L9,0 L0,4 Z" fill="#17212b"/></marker></defs></svg></div>
       <div class="empty" id="empty">
         <h1>Talk. The board draws itself.</h1>
-        <p id="emptyText">Meeting Canvas listens to your meeting and sorts what is said into topics, steps, decisions and open questions while you are still talking.</p>
+        <p id="emptyText">Meeting Canvas listens to your meeting and draws it while you are still talking. Decisions, actions and risks are kept beside the board, each one linked to the moment it was said.</p>
         <div class="row">
           <button class="cta" id="ctaRecord" onclick="toggleRecording()">Start recording</button>
           <button class="cta ghost" onclick="playDemo()">Watch the demo</button>
@@ -265,29 +310,43 @@
   </main>
 
   <aside class="side right scroll">
-    <h2>Notes</h2>
-    <div id="noteList"><div class="ph">Decisions, actions, numbers and open questions are kept here.</div></div>
-    <div id="ambSection" hidden><h2>Needs clarifying</h2><div class="list" id="ambList"></div></div>
+    <div class="wrapup" id="wrapup" hidden></div>
+    <div id="recordList"></div>
     <h2>Topics</h2>
-    <div id="topicList"><div class="ph">What the conversation is mostly about.</div></div>
+    <div id="topicList"></div>
   </aside>
 </div>
 <div id="tip"></div>
 
-<div class="modal-overlay" id="summaryModal"><div class="modal">
-  <div class="modal-header"><div class="modal-title">Meeting summary</div><button class="modal-close" onclick="closeSummary()" aria-label="Close">&times;</button></div>
-  <div class="modal-body" id="summaryBody"></div>
-  <div class="modal-footer"><button class="btn" onclick="copySummary()">Copy as Markdown</button><button class="btn rec" onclick="closeSummary()">Close</button></div>
+<div class="modal-overlay" id="recapModal"><div class="modal recap">
+  <div class="modal-header"><div class="modal-title">Recap</div><button class="modal-close" onclick="closeRecap()" aria-label="Close">&times;</button></div>
+  <div class="share">
+    <button class="btn" onclick="copyRecap('email')" title="Copies the recap with its formatting. Paste it into a new email">Copy for email</button>
+    <button class="btn" onclick="copyRecap('chat')" title="Copies a short version for Teams or Slack">Copy for chat</button>
+    <button class="btn" onclick="copyBoardImage()" title="Copies the board as a picture you can paste">Copy board image</button>
+    <button class="btn" onclick="downloadRecapPage()" title="One file with the recap, the board and the transcript the sources point to">Download recap page</button>
+    <button class="btn" id="btnListen" hidden onclick="listenRecap()" title="Have ElevenLabs read the recap aloud">Listen</button>
+  </div>
+  <div class="modal-body">
+    <div class="recap-doc" id="recapDoc"></div>
+    <div id="recapAudio"></div>
+    <h3>The board</h3>
+    <div class="recap-board" id="recapBoard"></div>
+  </div>
+  <div class="modal-footer"><span class="recap-note" id="recapNote" role="status"></span><button class="btn rec" onclick="closeRecap()">Close</button></div>
 </div></div>
 
-<div class="modal-overlay" id="setupModal"><div class="modal" style="width:480px">
+<div class="modal-overlay" id="setupModal"><div class="modal" style="width:500px">
   <div class="modal-header"><div class="modal-title">Add your API keys</div><button class="modal-close" onclick="closeSetup()" aria-label="Close">&times;</button></div>
   <div class="modal-body">
-    <p>Recording uses your own Deepgram and Anthropic keys. They go to this server for your session and are used only to call Deepgram and Anthropic. They stay in memory and are never written to disk.</p>
-    <label for="setupDgKey">Deepgram API key (<a href="https://console.deepgram.com" target="_blank" rel="noopener">get one</a>)</label>
-    <input type="password" id="setupDgKey" autocomplete="off">
-    <label for="setupAnthropicKey">Anthropic API key (<a href="https://console.anthropic.com" target="_blank" rel="noopener">get one</a>)</label>
+    <p>Recording runs on your own keys. They go to this server for your session, are used only to call these services, stay in memory and are never written to disk.</p>
+    <label for="setupAnthropicKey">Anthropic key, for the agents (<a href="https://console.anthropic.com" target="_blank" rel="noopener">get one</a>)</label>
     <input type="password" id="setupAnthropicKey" autocomplete="off">
+    <label for="setupElKey">ElevenLabs key, for the live transcript (<a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">get one</a>)</label>
+    <input type="password" id="setupElKey" autocomplete="off">
+    <label for="setupDgKey">Deepgram key, also for the live transcript (<a href="https://console.deepgram.com" target="_blank" rel="noopener">get one</a>)</label>
+    <input type="password" id="setupDgKey" autocomplete="off">
+    <p class="hint">One transcript key is enough. With both, ElevenLabs Scribe v3 Live does the transcribing and Deepgram steps in if it cannot start.</p>
     <div class="err" id="setupError" hidden></div>
   </div>
   <div class="modal-footer"><button class="btn" onclick="closeSetup();playDemo()">Watch the demo instead</button><button class="btn rec primary" onclick="saveSetupKeys()">Save and start recording</button></div>
@@ -380,60 +439,437 @@ const ICONS={
 };
 function iconSVG(type,sz){var s=ICONS[type]||ICONS.generic;if(sz&&sz!==36){s=s.replace(/width="\d+"/,'width="'+sz+'"').replace(/height="\d+"/,'height="'+sz+'"');}return s;}
 
+// ===== The record: decisions, actions, risks, open questions, key numbers =====
+// The record keeper agent sends these. Every entry knows which transcript lines it came from.
+const KIND = {decision:['Decisions', '#6fd3a0'], action:['Actions', '#7fb2ff'], risk:['Risks and issues', '#ff9a86'], question:['Open questions', '#c3a6ff'], number:['Key numbers', '#f0d264']};
+const escAttr = s => esc(s).replace(/"/g, '&quot;');
+const liveEntries = ledger => (ledger || []).filter(e => e && e.status !== 'dropped');
+const headHTML = u => '<span class="t-speaker" data-s="' + u.speaker + '" title="Click to name this speaker">' + esc(speakerName(u.speaker)) + '</span><time>' + clock(u.t) + '</time>';
+// An owner recorded as "Speaker 3" shows that speaker's name once they have one.
+const ownerLabel = o => { const m = /^speaker (\d+)$/i.exec(o || ''); return m && S.names[m[1] - 1] ? S.names[m[1] - 1] : o || ''; };
+function put(id, html) { const el = $(id); if (el._html === html) return false; el.innerHTML = el._html = html; return true; }
+
+// A citation is a small button showing when something was said. It goes back to that line of the transcript.
+// mode 'page' makes plain links instead, for the recap file, where the transcript sits further down the page.
+function cites(src, mode) {
+  const lines = (src || []).filter(i => S.transcript[i]);
+  if (!lines.length) return '';
+  return '<span class="cites">' + lines.slice(0, 4).map(i => {
+    const u = S.transcript[i], tip = escAttr(speakerName(u.speaker) + ', ' + clock(u.t) + ': ' + u.text);
+    return mode === 'page' ? '<a class="cite" href="#L' + i + '" title="' + tip + '">' + clock(u.t) + '</a>'
+      : '<button class="cite" data-line="' + i + '" title="' + tip + '" style="--sp:' + spk(u.speaker) + '">' + clock(u.t) + '</button>';
+  }).join('') + (lines.length > 4 ? '<span class="more">+' + (lines.length - 4) + '</span>' : '') + '</span>';
+}
+function gotoLines(src) {            // show these transcript lines, and keep them in view until something else is picked
+  closeRecap(); if (document.body.classList.contains('focus')) toggleFocus();
+  clearSelection(); let first = null;
+  for (const i of src || []) { const n = $('transcriptScroll').querySelector('.t-entry[data-i="' + i + '"]'); if (n) { n.classList.add('src'); flash(n, 'ping', 1700); first = first || n; } }
+  if (first) { S.pinned = true; first.scrollIntoView({block:'center', behavior:'smooth'}); }
+}
+
+function entryHTML(e) {
+  const k = KIND[e.kind] || KIND.number, open = e.status === 'open', act = e.kind === 'action' && open, owner = ownerLabel(e.owner);
+  const meta = (owner ? '<span class="chip-who">' + esc(owner) + '</span>' : act ? '<span class="chip-gap">no owner</span>' : '')
+    + (e.due ? '<span class="chip-due">' + esc(e.due) + '</span>' : act ? '<span class="chip-gap">no date</span>' : '')
+    + (open ? '' : '<span class="chip-done">' + (e.status === 'done' ? (e.kind === 'question' ? 'answered' : 'done') : esc(e.status)) + '</span>');
+  return '<div class="entry' + (open ? '' : ' closed') + '" data-entry="' + escAttr(e.id) + '" style="--k:' + k[1] + '" title="Show where this was said"><div class="etext">' + esc(e.text) + '</div>'
+    + (e.note ? '<div class="enote">' + esc(e.note) + '</div>' : '') + '<div class="emeta">' + meta + cites(e.src) + '</div></div>';
+}
+// What a project manager checks before people leave the room: every action has an owner and a date, and nothing is left hanging.
+function wrapChecks(led) {
+  const acts = led.filter(e => e.kind === 'action' && e.status === 'open'), out = [], say = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const noOwner = acts.filter(e => !e.owner), noDate = acts.filter(e => !e.due), open = led.filter(e => e.kind === 'question' && e.status === 'open');
+  if (noOwner.length) out.push([say(noOwner.length, 'action has no owner', 'actions have no owner'), noOwner]);
+  if (noDate.length) out.push([say(noDate.length, 'action has no date', 'actions have no date'), noDate]);
+  if (open.length) out.push([say(open.length, 'question is still open', 'questions are still open'), open]);
+  return out;
+}
+function renderSide(snap, h, animate) {
+  const led = liveEntries(snap.ledger), checks = wrapChecks(led); S.checks = checks;
+  put('wrapup', '<b>Before you wrap up</b>' + checks.map((c, i) => '<button data-check="' + i + '">' + c[0] + '</button>').join(''));
+  $('wrapup').hidden = !checks.length;
+  const changed = put('recordList', led.length ? Object.keys(KIND).map(kind => { const rows = led.filter(e => e.kind === kind);
+      return rows.length ? '<h2>' + KIND[kind][0] + ' <span>' + rows.length + '</span></h2><div class="list">' + rows.map(entryHTML).join('') + '</div>' : ''; }).join('')
+    : '<h2>The record</h2><div class="ph">Decisions, actions with their owners, risks and open questions are kept here. Each one links back to the moment it was said.</div>');
+  const sigs = new Map(led.map(e => [e.id, JSON.stringify(e)]));
+  if (changed && animate) for (const [id, sig] of sigs) if (S.seen.get(id) !== sig) { const n = $('recordList').querySelector('[data-entry="' + id + '"]'); if (n) flash(n, 'ping', 1700); }
+  S.seen = sigs;
+  const topics = snap.topics || [];
+  put('topicList', topics.length ? '<div class="list">' + topics.map(t => '<div class="topic"><span>' + esc(t.name) + '</span><div class="bar"><i style="width:' + Math.round((t.relevance || 0) * 100) + '%"></i></div></div>').join('') + '</div>'
+    : '<div class="ph">What the conversation is mostly about.</div>');
+}
+function showCheck(i) {
+  let first = null;
+  for (const e of (S.checks[i] || [0, []])[1]) { const n = $('recordList').querySelector('[data-entry="' + e.id + '"]'); if (n) { flash(n, 'ping', 1700); first = first || n; } }
+  if (first) first.scrollIntoView({block:'center', behavior:'smooth'});
+}
+
+// ----- Speaker names -----
+function relabelSpeakers() {
+  if (document.activeElement && document.activeElement.classList.contains('rename')) return;
+  $('transcriptScroll').querySelectorAll('.t-entry').forEach(n => { const u = S.transcript[+n.dataset.i]; if (u) { n.style.setProperty('--sp', spk(u.speaker)); n.firstChild.innerHTML = headHTML(u); } });
+}
+function renameSpeaker(s, el) {
+  const inp = document.createElement('input'); inp.className = 'rename'; inp.value = S.names[s] || ''; inp.placeholder = 'Name for Speaker ' + (s + 1); inp.maxLength = 40;
+  el.replaceWith(inp); inp.focus(); let over = false;
+  const done = save => { if (over) return; over = true; const name = inp.value.trim().replace(/\s+/g, ' '); inp.blur();
+    if (save && name !== (S.names[s] || '')) {
+      if (name) S.names[s] = S.mine[s] = name; else { delete S.names[s]; delete S.mine[s]; }     // S.mine: names typed on this screen
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({action:'name_speaker', speaker:s, name})); }
+    relabelSpeakers(); show(S.shown, false); };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); });
+  inp.addEventListener('blur', () => done(true));
+}
+
+// ===== Recap: something ready to send, with the board exactly as it was drawn =====
+// The server writes only the subject line, the bottom-line summary and the chat version. Everything
+// else is the record, so the recap also works for the demo and for a saved session with no server.
+const R = {model:null, img:null, url:''};
+function recapModel(parts) {
+  const led = liveEntries(snapAt(S.history.length - 1).ledger), of = (k, open) => led.filter(e => e.kind === k && (!open || e.status === 'open'));
+  return {subject:(parts && parts.subject) || 'Meeting recap', summary:(parts && parts.summary) || [], chat:(parts && parts.chat) || '',
+    decisions:of('decision'), actions:of('action', true), risks:of('risk', true), questions:of('question', true), numbers:of('number'),
+    people:[...new Set(S.transcript.map(u => speakerName(u.speaker)))], minutes:Math.max(1, Math.round(dur() / 60)),
+    when:new Date(S.started || Date.now()).toLocaleDateString(undefined, {year:'numeric', month:'long', day:'numeric'})};
+}
+// mode: 'app' (citations are buttons), 'page' (citations are links), 'email' (no citations, styles written inline)
+function recapHTML(m, mode) {
+  const c = src => mode === 'email' ? '' : ' ' + cites(src, mode), td = mode === 'email' ? ' style="border:1px solid #c9d0d8;padding:5px 9px;text-align:left;vertical-align:top"' : '';
+  const sec = (title, rows, fn) => rows.length ? '<h3>' + title + '</h3><ul>' + rows.map(e => '<li>' + fn(e) + '</li>').join('') + '</ul>' : '';
+  return (m.summary.length ? '<p>' + m.summary.map(s => esc(s.text) + c(s.src)).join(' ') + '</p>' : '')
+    + sec('Decisions', m.decisions, e => esc(e.text) + c(e.src))
+    + (m.actions.length ? '<h3>Actions</h3><table' + (mode === 'email' ? ' style="border-collapse:collapse"' : '') + '><tr><th' + td + '>Who</th><th' + td + '>What</th><th' + td + '>By when</th></tr>'
+        + m.actions.map(e => '<tr><td' + td + '>' + (e.owner ? esc(ownerLabel(e.owner)) : '<i>No owner yet</i>') + '</td><td' + td + '>' + esc(e.text) + c(e.src) + '</td><td' + td + '>' + (e.due ? esc(e.due) : '<i>No date yet</i>') + '</td></tr>').join('') + '</table>' : '')
+    + sec('Risks and issues', m.risks, e => esc(e.text) + (e.owner ? ' (' + esc(ownerLabel(e.owner)) + ')' : '') + c(e.src))
+    + sec('Open questions', m.questions, e => esc(e.text) + c(e.src))
+    + sec('Key numbers', m.numbers, e => esc(e.text) + c(e.src));
+}
+const BULLET = String.fromCharCode(8226);
+const actionLine = e => (ownerLabel(e.owner) || 'No owner yet') + ': ' + e.text + (e.due ? ' (' + e.due + ')' : '');
+const footLine = m => 'Recorded with Meeting Canvas on ' + m.when + ', ' + m.minutes + ' min.';
+function recapText(m) {
+  const sec = (title, rows, fn) => rows.length ? '\n' + title + '\n' + rows.map(e => '- ' + fn(e)).join('\n') + '\n' : '';
+  return 'Subject: ' + m.subject + '\n\n' + (m.summary.length ? m.summary.map(s => s.text).join(' ') + '\n' : '')
+    + sec('Decisions', m.decisions, e => e.text) + sec('Actions', m.actions, actionLine)
+    + sec('Risks and issues', m.risks, e => e.text + (e.owner ? ' (' + ownerLabel(e.owner) + ')' : '')) + sec('Open questions', m.questions, e => e.text) + sec('Key numbers', m.numbers, e => e.text)
+    + '\n' + footLine(m) + '\n';
+}
+const chatLead = m => m.chat || m.summary.map(s => s.text).join(' ');
+function recapChat(m) {
+  return [m.subject, chatLead(m)].filter(Boolean).join('\n') + (m.actions.length ? '\nActions:\n' + m.actions.map(e => BULLET + ' ' + actionLine(e)).join('\n') : '');
+}
+function recapChatHTML(m) {
+  return '<p><b>' + esc(m.subject) + '</b></p>' + (chatLead(m) ? '<p>' + esc(chatLead(m)) + '</p>' : '')
+    + (m.actions.length ? '<p><b>Actions</b></p><ul>' + m.actions.map(e => '<li>' + esc(actionLine(e)) + '</li>').join('') + '</ul>' : '');
+}
+function spokenBrief(m) {
+  const end = s => /[.!?]$/.test(s) ? s : s + '.';
+  return ['Meeting recap.', end(m.subject)].concat(m.summary.map(s => end(s.text)),
+    m.actions.length ? ['Actions.'].concat(m.actions.map(e => end((ownerLabel(e.owner) || 'No owner yet') + ': ' + e.text + (e.due ? ', by ' + e.due : '')))) : [],
+    m.questions.length ? [m.questions.length === 1 ? 'One question is still open.' : m.questions.length + ' questions are still open.'] : []).join(' ');
+}
+
+function openRecap() {
+  if (!S.history.length && !S.transcript.length) return;
+  stopReplay(); if (!S.following) goLive();
+  $('recapModal').classList.add('open'); $('recapAudio').innerHTML = ''; $('recapNote').textContent = '';
+  if (S.recap && S.fromServer && S.recapAt !== S.history.length) S.recap = null;     // more was said since the summary was written
+  const listen = S.fromServer && S.tts && !!S.sid; $('btnListen').hidden = !listen; $('btnListen').disabled = !listen;
+  R.model = recapModel(S.recap); renderRecap(); recapBoard();
+  if (!S.recap && S.fromServer && S.server && S.sid) {
+    const at = S.history.length; $('recapNote').textContent = 'Writing the summary...';
+    fetch('/recap?sid=' + encodeURIComponent(S.sid), {method:'POST'}).then(r => r.json())
+      .then(d => { if (d.error) throw new Error(d.error); S.recap = d; S.recapAt = at; $('recapNote').textContent = ''; R.model = recapModel(d); renderRecap(); })
+      .catch(e => { $('recapNote').textContent = 'The summary could not be written: ' + e.message; });
+  }
+}
+function closeRecap() { $('recapModal').classList.remove('open'); const a = $('recapAudio').querySelector('audio'); if (a) a.pause(); }
+function renderRecap() {
+  const m = R.model, doc = recapHTML(m, 'app');
+  $('recapDoc').innerHTML = '<div class="recap-subject">' + esc(m.subject) + '</div><div class="recap-meta">' + esc(m.when + ', ' + m.minutes + ' min, ' + m.people.join(', ')) + '</div>'
+    + (doc || '<p>Nothing is on the record yet.</p>');
+}
+function recapBoard() {
+  R.img = null; if (R.url) URL.revokeObjectURL(R.url); R.url = '';
+  $('recapBoard').innerHTML = '<span class="ph">Drawing the board...</span>';
+  boardImage().then(blob => { R.img = blob; R.url = URL.createObjectURL(blob); $('recapBoard').innerHTML = '<img alt="The meeting board" src="' + R.url + '">'; })
+    .catch(e => { $('recapBoard').innerHTML = '<span class="ph">No board image: ' + esc(e.message) + '.</span>'; });
+}
+function copyRecap(kind) {
+  const m = R.model, chat = kind === 'chat', text = chat ? recapChat(m) : recapText(m);
+  const html = chat ? recapChatHTML(m) : '<p><b>' + esc(m.subject) + '</b></p>' + recapHTML(m, 'email') + '<p style="color:#6a7684">' + esc(footLine(m)) + '</p>';
+  const done = () => { $('recapNote').textContent = chat ? 'Chat message copied.' : 'Email copied. Its first line is the subject.'; };
+  const fail = e => { $('recapNote').textContent = 'Copying is blocked here: ' + e.message; };
+  const plain = () => navigator.clipboard.writeText(text).then(done, fail);
+  if (!navigator.clipboard) return fail(new Error('this page has no clipboard access'));
+  if (!window.ClipboardItem || !navigator.clipboard.write) return plain();
+  navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html], {type:'text/html'}), 'text/plain':new Blob([text], {type:'text/plain'})})]).then(done, plain);
+}
+
+// ----- The board as an image and as a page -----
+function boardClone() {
+  const c = $('board').cloneNode(true); c.removeAttribute('id');
+  c.querySelectorAll('*').forEach(n => n.classList && n.classList.remove('fresh', 'inked', 'upd', 'sel', 'lit', 'hot', 'enter', 'on', 'draw', 'ping'));
+  const links = c.querySelector('svg'); if (links) links.style.opacity = '';
+  return c;
+}
+// The web fonts, written into the image itself. An image cannot load them from the network, and with
+// other letters the text would wrap differently from the board on screen.
+let fontCss = null;
+function fontCSS() {
+  if (fontCss) return fontCss;
+  const asData = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
+  const files = new Map(), file = u => files.get(u) || files.set(u, fetch(u).then(r => r.blob()).then(asData)).get(u);      // several weights often share one file
+  const load = Promise.all([...document.querySelectorAll('link[rel="stylesheet"]')].map(l => fetch(l.href).then(r => r.ok ? r.text() : '')))
+    .then(css => Promise.all((css.join('\n').match(/\/\*\s*[\w-]+\s*\*\/\s*@font-face\s*\{[^}]*\}/g) || []).filter(f => /^\/\*\s*latin\s*\*\//.test(f))      // the Latin letters only
+      .map(f => { const u = /url\((https:[^)]+)\)/.exec(f); return u ? file(u[1]).then(d => f.replace(u[1], d)) : f; })))
+    .then(faces => faces.join('\n'));
+  fontCss = Promise.race([load, new Promise(ok => setTimeout(() => ok(''), 4000))]).catch(() => '').then(css => { if (!css) fontCss = null; return css; });
+  return fontCss;
+}
+function boardImage() {              // the board drawn by the browser itself, so the image is what was on screen
+  if (!B.w) return Promise.reject(new Error('the board is empty'));
+  return fontCSS().then(fonts => new Promise((resolve, reject) => {
+    const M = 28, w = B.w + 2 * M, h = B.h + 2 * M, c = boardClone();
+    c.style.cssText = 'position:absolute;left:' + M + 'px;top:' + M + 'px;width:' + B.w + 'px;height:' + B.h + 'px;transform:none';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">'
+      + '<div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:' + w + 'px;height:' + h + 'px;background:#f6f7f7 radial-gradient(#d3d9de 1.2px, transparent 1.4px) 0 0 / 26px 26px;font-family:var(--text);font-size:14px;line-height:1.45">'
+      + '<style><![CDATA[' + fonts + document.querySelector('style').textContent + ']]></style>' + new XMLSerializer().serializeToString(c) + '</div></foreignObject></svg>';
+    const img = new Image();
+    img.onload = () => { const k = Math.min(2, 8000 / Math.max(w, h)), cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+      const cx = cv.getContext('2d'); cx.scale(k, k); cx.drawImage(img, 0, 0);
+      try { cv.toBlob(b => b ? resolve(b) : reject(new Error('the browser returned no image')), 'image/png'); } catch (e) { reject(new Error('this browser does not allow it')); } };
+    img.onerror = () => reject(new Error('this browser could not draw it'));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }));
+}
+function download(name, data, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], {type})); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function downloadBoardImage() { download('meeting-board.png', R.img); $('recapNote').textContent = 'Board image downloaded.'; }
+function copyBoardImage() {
+  if (!R.img) return void ($('recapNote').textContent = 'The board image is not ready yet.');
+  if (!window.ClipboardItem || !navigator.clipboard || !navigator.clipboard.write) return downloadBoardImage();
+  navigator.clipboard.write([new ClipboardItem({'image/png':R.img})]).then(() => { $('recapNote').textContent = 'Board image copied. Paste it into your message.'; }, downloadBoardImage);
+}
+const PAGE_CSS = 'html,body{height:auto}body.page{overflow:auto;background:#fff;color:#17212b;font-size:15px}.page main{max-width:1080px;margin:0 auto;padding:44px 24px 80px}'
+  + '.page h1{font-family:var(--display);font-size:36px;line-height:1.05;letter-spacing:-.02em;margin-bottom:6px}.page .meta{color:#6a7684;font-size:13px;margin-bottom:22px}'
+  + '.page main>h3{font-family:var(--display);font-size:19px;margin:26px 0 8px}.page main>p{max-width:72ch}.page main>ul{padding-left:20px}.page main>ul>li{margin:3px 0}'
+  + '.page main>table{border-collapse:collapse}.page th,.page td{text-align:left;padding:6px 16px 6px 0;border-bottom:1px solid #dce2e8;vertical-align:top}.page th{font-size:12.5px;color:#6a7684;font-weight:400}.page td i{color:#a35a00;font-style:normal}'
+  + '.page .cites{margin-left:2px}.page .cite{border-color:#cfd6dd;color:#4a5663;height:19px}.page .cite::before{display:none}.page .cite:hover{border-color:#17212b;color:#17212b}.page .more{color:#6a7684}'
+  + '.boardwrap{position:relative;overflow:hidden;max-width:100%;font-size:14px;line-height:1.45;background:#f6f7f7 radial-gradient(#d3d9de 1.2px,transparent 1.4px) 0 0/26px 26px;border:1px solid #dce2e8;border-radius:12px}'
+  + '.page .hint{color:#6a7684;font-size:13px;margin-top:6px}'
+  + '.tl{padding:6px 10px;border-radius:6px;scroll-margin-top:24px}.tl:target{background:#ffe14d80}.tl b{font-size:13px}.tl time{color:#6a7684;font-size:12px;margin-left:6px}'
+  + '@page{margin:14mm}@media print{.page main{padding:0;max-width:none}.tl,.boardwrap,tr{break-inside:avoid}.page main>h3{break-after:avoid}.page .hint{display:none}.page .foot{break-before:avoid}}';
+function recapPage() {               // one self-contained file: the recap, the board as drawn, and the transcript the citations point into
+  const m = R.model, pad = 20, k = B.w ? Math.min(1, (1030 - 2 * pad) / B.w) : 1, bw = Math.ceil(B.w * k) + 2 * pad, bh = Math.ceil(B.h * k) + 2 * pad, board = boardClone();
+  board.style.cssText = 'position:absolute;left:' + pad + 'px;top:' + pad + 'px;width:' + B.w + 'px;height:' + B.h + 'px;transform:scale(' + k + ');transform-origin:0 0';
+  board.querySelectorAll('[data-item]').forEach(n => { const it = B.items.get(n.dataset.item); n.removeAttribute('id'); if (it && (it.src || []).length) n.dataset.src = it.src.join(','); });
+  const lines = S.transcript.map(u => '<div class="tl" id="L' + u.i + '"><b style="color:color-mix(in srgb,' + spk(u.speaker) + ' 55%,#000)">' + esc(speakerName(u.speaker)) + '</b><time>' + clock(u.t) + '</time><div>' + esc(u.text) + '</div></div>').join('');
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(m.subject) + '</title>'
+    + [...document.querySelectorAll('link[rel="stylesheet"]')].map(l => l.outerHTML).join('') + '<style>' + document.querySelector('style').textContent + PAGE_CSS
+    + '@media print{.boardwrap{zoom:' + Math.min(1, 660 / bw).toFixed(3) + '}}</style></head><body class="page"><main>'      // a printed page is about 660 px wide
+    + '<h1>' + esc(m.subject) + '</h1><p class="meta">' + esc(m.when + ', ' + m.minutes + ' min, ' + m.people.join(', ')) + '</p>' + recapHTML(m, 'page')
+    + (B.w ? '<h3>The board</h3><div class="boardwrap" style="width:' + bw + 'px;height:' + bh + 'px">' + board.outerHTML + '</div><p class="hint">Click anything on the board to see where it was said.</p>' : '')
+    + '<h3>Transcript</h3>' + lines + '<p class="meta foot" style="margin:28px 0 0">Made with Meeting Canvas.</p></main>'
+    + '<script>document.addEventListener("click",function(e){var n=e.target.closest("[data-src]");if(n)location.hash="L"+n.getAttribute("data-src").split(",")[0];});</' + 'script></body></html>';
+}
+function downloadRecapPage() { download('meeting-recap.html', recapPage(), 'text/html'); $('recapNote').textContent = 'Recap page downloaded. Open it in a browser, or print it to PDF.'; }
+function listenRecap() {
+  const btn = $('btnListen'); btn.disabled = true; $('recapNote').textContent = 'Asking ElevenLabs to read it...';
+  fetch('/brief/audio', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({sid:S.sid, text:spokenBrief(R.model)})})
+    .then(r => r.ok ? r.blob() : r.json().then(d => { throw new Error(d.error || 'The server answered ' + r.status); }))
+    .then(b => { const url = URL.createObjectURL(b); $('recapNote').textContent = '';
+      $('recapAudio').innerHTML = '<audio controls autoplay src="' + url + '"></audio><a class="btn" download="meeting-recap.mp3" href="' + url + '">Download audio</a>'; })
+    .catch(e => { $('recapNote').textContent = e.message; }).then(() => { btn.disabled = false; });
+}
+
+// ===== Save and open a session =====
+function saveSession() {
+  download('meeting-canvas-session.json', JSON.stringify({app:'meeting-canvas', version:2, saved:new Date().toISOString(), started:S.started, duration:dur(),
+    names:S.names, recap:S.recap, transcript:S.transcript, history:S.history}), 'application/json');
+}
+function openSession(file) {
+  if (isRecording) return;
+  file.text().then(txt => {
+    const d = JSON.parse(txt);
+    if (!d || d.app !== 'meeting-canvas' || !Array.isArray(d.history) || !Array.isArray(d.transcript)) throw new Error('That file is not a Meeting Canvas session.');
+    resetSession('review');
+    S.names = d.names || {}; S.recap = d.recap || null; S.started = d.started || Date.parse(d.saved) || Date.now();
+    d.transcript.forEach(u => addUtterance(u));
+    S.history = d.history;
+    // Files saved before the record existed carry plain notes. Show those as record entries.
+    (d.notes || []).forEach((n, k) => { const e = {id:'n' + k, kind:KIND[n.type] ? n.type : 'number', text:n.text, owner:'', due:'', note:'', status:'open', src:[], speakers:[]}, at = n.h || 0;
+      S.history.forEach((hh, idx) => { if (idx < at) return; (hh.lids = hh.lids || []).push(e.id); if (idx === at) (hh.lchanged = hh.lchanged || {})[e.id] = e; }); });
+    S.lastT = Math.max(d.duration || 0, S.lastT);
+    goLive(); refreshButtons(); setStatus('Opened ' + file.name, false);
+  }).catch(e => setStatus('Could not open that file: ' + e.message, false));
+}
+
+// ===== Demo: a scripted meeting that needs no server and no keys =====
+// {t, s, say} is a line of transcript. {t, agent, lens, src, draw} is one agent finishing one job on the lines in src:
+//   the board agent   z zones [id, name, color], i items [id, label, visual, zone, detail, parent, type, order], m changes [id, field, value], tp topics [name, weight]
+//   the links agent   c connectors [from, to, label, style]
+//   the record agent  l new entries [id, kind, text, owner, due, lines], u changes [id, {fields}, lines], names {speaker: name}
+// The board and record agents start on the same lines at the same moment. The links agent follows the board agent.
+const DEMO = [
+  {t:1, s:0, say:'The West region is going to run out of cordless drill kits before Black Friday.'},
+  {t:7, s:1, say:'Dallas is down to nine days of supply, and Chicago is sitting on forty percent excess.'},
+  {t:10.5, agent:1, lens:'record', src:[0, 1], draw:{l:[['r1', 'risk', 'West region runs out of cordless drill kits before Black Friday', '', '', [0]],
+    ['n2', 'number', 'Dallas has nine days of supply', '', '', [1]], ['n3', 'number', 'Chicago is holding 40% excess stock', '', '', [1]]]}},
+  {t:11.5, agent:0, lens:'board', src:[0, 1], draw:{z:[['stand', 'Where we stand', 'red']],
+    i:[['inv', 'Inventory position', 'chart', 'stand', 'Stock is in the wrong place, not short overall', '', 'group'],
+       ['dal', 'Dallas DC', 'warehouse', 'stand', 'Nine days of supply left', 'inv'], ['chi', 'Chicago DC', 'warehouse', 'stand', '40% excess stock', 'inv'],
+       ['bf', 'Black Friday demand', 'calendar', 'stand', 'The West region peaks that week']],
+    tp:[['Stock imbalance', .9]]}},
+  {t:14, s:0, say:'So we have two levers. Move stock out of Chicago, or pull the Monterrey production run forward.'},
+  {t:21, s:2, say:'Moving stock is faster. Count it, book the trucks, ship, and it is on the dock in four days.'},
+  {t:24.5, agent:1, lens:'record', src:[2, 3], draw:{l:[['n4', 'number', 'Moving stock takes four days, dock to dock', '', '', [3]]]}},
+  {t:26, agent:0, lens:'board', src:[2, 3], draw:{z:[['move', 'Lever 1: Move stock', 'blue']],
+    i:[['xfer', 'Chicago to Dallas transfer', 'truck', 'move', 'Fastest option: four days dock to dock', '', 'group'],
+       ['s1', 'Cycle count Chicago', 'checkmark', 'move', 'Confirm the excess is really there', 'xfer', 'step', 1],
+       ['s2', 'Book two truckloads', 'truck', 'move', 'Needs a carrier with capacity that week', 'xfer', 'step', 2],
+       ['s3', 'Ship and receive in Dallas', 'package', 'move', 'On the dock in four days', 'xfer', 'step', 3]],
+    tp:[['Stock imbalance', .85], ['Transfer plan', .7]]}},
+  {t:27.5, agent:2, lens:'links', src:[2, 3], draw:{c:[['chi', 'xfer', 'feeds']]}},
+  {t:29, s:1, say:'Pulling Monterrey forward means overtime, about eighteen thousand dollars, and it still lands a week later.'},
+  {t:36, s:0, say:'Then that is the backup. We move stock first.'},
+  {t:39.5, agent:1, lens:'record', src:[4, 5], draw:{l:[['d5', 'decision', 'Move stock first. Pulling production forward is the backup.', '', '', [5]],
+    ['n6', 'number', 'Overtime at Monterrey would cost about $18,000', '', '', [4]]]}},
+  {t:40.5, agent:0, lens:'board', src:[4, 5], draw:{z:[['pull', 'Lever 2: Pull production forward', 'purple']],
+    i:[['mty', 'Monterrey plant', 'factory', 'pull', 'The run could move up one week'], ['ot', 'Overtime cost', 'money', 'pull', 'About $18,000'],
+       ['late', 'Lands a week later', 'clock', 'pull', 'Slower than moving stock']],
+    tp:[['Transfer plan', .8], ['Production backup', .6], ['Stock imbalance', .5]]}},
+  {t:43, s:2, say:'The risk is carrier capacity. Someone still has to confirm trucks for that week.'},
+  {t:49, s:1, say:'And if the Chicago count comes in short, the whole plan slips. When was that stock last counted?'},
+  {t:52.5, agent:1, lens:'record', src:[6, 7], draw:{l:[['r7', 'risk', 'No carrier capacity is confirmed for the transfer week', '', '', [6]],
+    ['a8', 'action', 'Confirm trucks for the transfer week', '', '', [6]], ['r9', 'risk', 'A short count in Chicago would delay the whole plan', '', '', [7]],
+    ['q10', 'question', 'When was the Chicago stock last counted?', '', '', [7]]]}},
+  {t:53.5, agent:0, lens:'board', src:[6, 7], draw:{z:[['risk', 'Risks', 'amber']],
+    i:[['cap', 'Carrier capacity', 'warning', 'risk', 'No trucks confirmed for that week'], ['cnt', 'Count accuracy', 'question', 'risk', 'A short count in Chicago delays everything']],
+    tp:[['Carrier risk', .9], ['Transfer plan', .7], ['Production backup', .4]]}},
+  {t:55, agent:2, lens:'links', src:[6, 7], draw:{c:[['cap', 's2', 'blocks', 'dashed']]}},
+  {t:56, s:0, say:'Sarah, can you own the carrier call?'},
+  {t:59, s:3, say:'Yes. I will have an answer by Friday.'},
+  {t:62, s:2, say:'I will get the cycle count started tomorrow morning.'},
+  // The last two lines arrive while two agents are still busy with the two before, so a fourth agent wakes up.
+  {t:65, s:0, say:'Good. If the trucks fall through, we trigger Monterrey on Monday.'},
+  {t:66.5, agent:1, lens:'record', src:[8, 9], draw:{names:{3:'Sarah'}, u:[['a8', {owner:'Sarah', due:'Friday'}, [8, 9]]]}},
+  {t:67.5, agent:0, lens:'board', src:[8, 9], draw:{z:[['own', 'Who does what', 'green']], i:[['a1', 'Confirm carrier capacity', 'phone', 'own', 'Sarah, by Friday']]}},
+  {t:69, agent:1, lens:'links', src:[8, 9], draw:{c:[['a1', 'cap', 'resolves']]}},
+  {t:70, agent:3, lens:'record', src:[10, 11], draw:{l:[['a11', 'action', 'Start the cycle count in Chicago', 'Speaker 3', 'tomorrow morning', [10]],
+    ['a12', 'action', 'Trigger the Monterrey run if the trucks fall through', '', 'Monday', [11]]]}},
+  {t:71, agent:2, lens:'board', src:[10, 11], draw:{i:[['a2', 'Start the cycle count', 'calendar', 'own', 'Tomorrow morning'], ['go', 'Go or no-go on Monday', 'flag', 'pull', 'Triggered only if the trucks fall through']],
+    m:[['s1', 'detail', 'Starts tomorrow morning']], tp:[['Carrier risk', .8], ['Owners and dates', .7], ['Production backup', .5]]}},
+  {t:74}
+];
+// What the server would write for this meeting: a subject line, the bottom line with its sources, and a chat version.
+const DEMO_RECAP = {subject:'Drill kits: move Chicago stock to Dallas first',
+  summary:[{text:'Dallas has nine days of drill kit supply left while Chicago holds 40% excess, so stock moves from Chicago to Dallas first, which takes four days.', src:[1, 3, 5]},
+    {text:'Pulling the Monterrey run forward is the backup, at about $18,000 in overtime and a week slower.', src:[4, 5]},
+    {text:'The transfer depends on trucks that are not confirmed yet. Sarah will have an answer by Friday, and if they fall through, Monterrey is triggered on Monday.', src:[6, 9, 11]}],
+  chat:'Drill kits: we move Chicago excess to Dallas first (four days). Monterrey overtime, about $18K, is the backup. Sarah confirms trucks by Friday. If they fall through we trigger Monterrey on Monday, and nobody owns that call yet.'};
+
+function playDemo() {
+  if (isRecording) return;
+  resetSession('demo'); const run = S.demoRun, speed = 2.3;
+  setStatus('Playing the demo', true);
+  const st = {zones:[], items:[], connectors:[], topics:[], ledger:[], names:{}};
+  const agents = [0, 1, 2, 3, 4, 5].map(id => ({id, status:id < 3 ? 'idle' : 'offline', specialization:'ready', task:'', calls:0, last_latency_ms:0}));
+  const who = src => [...new Set(src.map(n => S.transcript[n].speaker))].sort();
+  let i = 0, tokens = 0, calls = 0;
+  const status = () => { const on = agents.filter(a => a.status !== 'offline');
+    handle({type:'agent_status', agents, lenses:{}, metrics:{online:on.length, available:on.filter(a => a.status === 'idle').length, total_cost_usd:tokens * 1.5e-6, avg_latency_ms:calls ? 1480 : 0, total_tokens:tokens, total_extractions:calls}}); };
+  const busy = ev => { const a = agents[ev.agent]; a.status = 'working'; a.specialization = ev.lens; a.task = ev.src.length + (ev.src.length === 1 ? ' line' : ' lines'); };
+  const next = () => {
+    if (S.demoRun !== run || S.mode !== 'demo') return;
+    const ev = DEMO[i++];
+    if (ev.say) {
+      const n = S.transcript.length; handle({type:'transcript', i:n, t:ev.t, speaker:ev.s, text:ev.say});
+      for (const e of DEMO) if (e.draw && e.lens !== 'links' && e.src[e.src.length - 1] === n) busy(e);
+      status();
+    } else if (ev.draw) {
+      const d = ev.draw;
+      for (const z of d.z || []) st.zones.push({id:z[0], name:z[1], color:z[2]});
+      for (const it of d.i || []) st.items.push({id:it[0], label:it[1], visual:it[2], zone:it[3], detail:it[4] || '', parent:it[5] || '', item_type:it[6] || 'item', order:it[7] || 0, src:ev.src.slice(), speakers:who(ev.src), t:ev.t});
+      for (const c of d.c || []) st.connectors.push({from:c[0], to:c[1], label:c[2] || '', style:c[3] || 'solid'});
+      for (const m of d.m || []) { const it = st.items.find(x => x.id === m[0]); if (it) it[m[1]] = m[2]; }
+      for (const e of d.l || []) st.ledger.push({id:e[0], kind:e[1], text:e[2], owner:e[3] || '', due:e[4] || '', note:'', status:'open', src:e[5], speakers:who(e[5]), t:S.transcript[e[5][0]].t});
+      for (const u of d.u || []) { const e = st.ledger.find(x => x.id === u[0]); if (e) { Object.assign(e, u[1]); e.src = [...new Set(e.src.concat(u[2] || []))].sort((a, b) => a - b); } }
+      if (d.names) Object.assign(st.names, d.names);
+      if (d.tp) st.topics = d.tp.map(t => ({name:t[0], relevance:t[1]}));
+      const a = agents[ev.agent]; a.status = 'idle'; a.task = ''; a.calls++; a.last_latency_ms = 1250 + ev.agent * 170; calls++; tokens += 1900 + st.items.length * 60 + st.ledger.length * 40;
+      if (ev.lens === 'board') { const nx = DEMO.find((e, j) => j >= i && e.lens === 'links' && e.src.join() === ev.src.join()); if (nx) busy(nx); }
+      handle(Object.assign({type:'canvas_update', t:ev.t, n:S.transcript.length}, JSON.parse(JSON.stringify(st)))); status();
+    }
+    if (i >= DEMO.length) {
+      agents[3].status = 'offline'; status();       // the extra agent goes back to sleep once it is quiet
+      S.lastT = ev.t; S.mode = 'review'; S.recap = DEMO_RECAP;
+      setStatus('Demo finished. Press Recap, or drag the timeline.', false); drawTimeline(); refreshButtons(); return;
+    }
+    S.demoTimer = setTimeout(next, (DEMO[i].t - ev.t) * 1000 / speed);
+  };
+  status(); S.demoTimer = setTimeout(next, 500);
+}
+
 // ===== Shared bits =====
 const ZONE_HUES = {amber:'#c9780f', blue:'#1f6feb', green:'#1e9e62', purple:'#7c4ddb', red:'#d6453d', cyan:'#0f9aa8', pink:'#d8478f', teal:'#128a78'};
 const SPEAKER_HUES = ['#eaa85a', '#7fb2ff', '#6fd3a0', '#c3a6ff', '#ff9a86', '#f0d264', '#6cd0d8'];
-const SPEC_HUES = {structural:'#eaa85a', notes:'#7fb2ff', relationships:'#c3a6ff', ambiguity:'#f0d264', generalist:'#c4baaa'};
-const NOTE_KINDS = {decision:['Decision', '#6fd3a0'], action:['Action', '#7fb2ff'], number:['Number', '#f0d264'], question:['Open question', '#c3a6ff'], fact:['Fact', '#c4baaa']};
+const SPEC_HUES = {board:'#eaa85a', record:'#7fb2ff', links:'#c3a6ff', 'all-round':'#f0d264', ready:'#c4baaa'};   // the job an agent is doing
 const NS = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
 const esc = s => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const clock = t => { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
 const spk = s => SPEAKER_HUES[(s || 0) % SPEAKER_HUES.length];
-const speakerName = s => 'Speaker ' + ((s || 0) + 1);
+const speakerName = s => S.names[s] || 'Speaker ' + ((s || 0) + 1);
 function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
 function flash(el, cls, ms) {
   el.classList.add(cls); el._t = el._t || {}; clearTimeout(el._t[cls]);
   el._t[cls] = setTimeout(() => el.classList.remove(cls), ms);
 }
-function setStatus(t, live) { $('statusText').textContent = t; $('statusDot').className = 'status-dot' + (live ? ' live' : ''); }
+function setStatus(t, live) { $('statusText').textContent = $('statusText').title = t; $('statusDot').className = 'status-dot' + (live ? ' live' : ''); }
 
 // ===== Session state =====
 // mode: idle (nothing yet), live (recording), demo (scripted meeting playing), review (finished or opened session)
-const S = {mode:'idle', transcript:[], history:[], notes:[], pool:new Map(), following:true, cur:0, shown:-1, t0:0, lastT:0, playing:false, server:false};
+// names: speaker number -> name. mine: the names typed on this screen. sid: the server's id for this recording.
+const S = {mode:'idle', transcript:[], history:[], pool:new Map(), lpool:new Map(), names:{}, mine:{}, seen:new Map(), checks:[], following:true, cur:0, shown:-1,
+  t0:0, lastT:0, playing:false, server:false, sid:'', tts:false, recap:null, recapAt:0, started:0, pinned:false};
 const nowT = () => S.mode === 'live' ? (Date.now() - S.t0) / 1000 : S.lastT;
 const dur = () => Math.max(S.lastT, S.mode === 'live' ? nowT() : 0, 0.001);
 
 function resetSession(mode) {
   stopReplay(); clearTimeout(S.demoTimer); S.demoRun = (S.demoRun || 0) + 1;
-  // fromServer: only a meeting this page recorded is one the server can summarize or export
-  Object.assign(S, {mode, transcript:[], history:[], notes:[], pool:new Map(), following:true, cur:0, shown:-1, t0:Date.now(), lastT:0, fromServer:mode === 'live'});
+  // fromServer: only a meeting this page recorded is one the server can write a summary for or export
+  Object.assign(S, {mode, transcript:[], history:[], pool:new Map(), lpool:new Map(), names:{}, mine:{}, seen:new Map(), following:true, cur:0, shown:-1,
+    t0:Date.now(), started:Date.now(), lastT:0, fromServer:mode === 'live', sid:'', tts:false, recap:null, recapAt:0, pinned:false});
   for (const z of B.zones.values()) z.remove();
   for (const g of B.links.values()) g.remove();
   Object.assign(B, {els:new Map(), zones:new Map(), links:new Map(), cols:[], pos:new Map(), items:new Map(), w:0, h:0, sel:null});
   $('transcriptScroll').querySelectorAll('.t-entry').forEach(n => n.remove());
-  $('transcriptEmpty').hidden = false; $('interim').textContent = ''; $('utteranceCount').textContent = '';
+  $('transcriptEmpty').hidden = false; $('interim').textContent = ''; $('utteranceCount').textContent = ''; $('engineLine').hidden = true;
   setAuto(true); show(-1, false); drawTimeline(); refreshButtons();
 }
 
-// Every board update is kept, so the meeting can be scrubbed and replayed. Item bodies are stored
-// once, when they first appear or change; each entry otherwise holds only the list of item ids.
+// Every board update is kept, so the meeting can be scrubbed and replayed. Item and record bodies are
+// stored once, when they first appear or change; each entry otherwise holds only the lists of ids.
 function record(snap, t, n) {
-  const changed = {};
+  const changed = {}, lchanged = {};
   for (const it of snap.items || []) { const j = JSON.stringify(it); if (S.pool.get(it.id) !== j) { S.pool.set(it.id, j); changed[it.id] = it; } }
-  S.history.push({t, n, zones:snap.zones || [], connectors:snap.connectors || [], topics:snap.topics || [], ambiguities:snap.ambiguities || [], ids:(snap.items || []).map(i => i.id), changed});
-  for (const nt of snap.notes || []) if (nt && nt.text && !S.notes.some(x => x.text === nt.text)) S.notes.push({type:nt.type, text:nt.text, h:S.history.length - 1});
+  for (const e of snap.ledger || []) { const j = JSON.stringify(e); if (S.lpool.get(e.id) !== j) { S.lpool.set(e.id, j); lchanged[e.id] = e; } }
+  S.history.push({t, n, zones:snap.zones || [], connectors:snap.connectors || [], topics:snap.topics || [], ids:(snap.items || []).map(i => i.id), changed,
+    lids:(snap.ledger || []).map(e => e.id), lchanged});
 }
 function snapAt(h) {
-  if (h < 0 || !S.history[h]) return {zones:[], items:[], connectors:[], topics:[], ambiguities:[]};
-  const body = {}; for (let i = 0; i <= h; i++) Object.assign(body, S.history[i].changed);
+  if (h < 0 || !S.history[h]) return {zones:[], items:[], connectors:[], topics:[], ledger:[]};
+  const body = {}, led = {}; for (let i = 0; i <= h; i++) { Object.assign(body, S.history[i].changed); Object.assign(led, S.history[i].lchanged); }
   const e = S.history[h];
-  return {zones:e.zones, items:e.ids.map(id => body[id]).filter(Boolean), connectors:e.connectors, topics:e.topics, ambiguities:e.ambiguities};
+  return {zones:e.zones, items:e.ids.map(id => body[id]).filter(Boolean), connectors:e.connectors, topics:e.topics, ledger:(e.lids || []).map(id => led[id]).filter(Boolean)};
 }
 function show(h, animate) {
   S.shown = h; const snap = snapAt(h);
-  renderBoard(snap, animate); renderSide(snap, h); markTranscript();
+  renderBoard(snap, animate); renderSide(snap, h, animate); markTranscript();
   $('empty').hidden = !(S.mode === 'idle' && !S.history.length);
   $('waiting').hidden = !((S.mode === 'live' || S.mode === 'demo') && !S.history.length);
 }
@@ -444,18 +880,29 @@ function handle(m) {
   else if (m.type === 'interim') { $('interim').textContent = m.text || ''; scrollTranscript(); }
   else if (m.type === 'canvas_update') {
     const t = m.t != null ? m.t : nowT(); S.lastT = Math.max(S.lastT, t);
+    if (m.names) { const was = JSON.stringify(S.names); S.names = Object.assign({}, m.names, S.mine); if (JSON.stringify(S.names) !== was) relabelSpeakers(); }
     record(m, t, m.n != null ? m.n : S.transcript.length);
     if (S.following) show(S.history.length - 1, true);
     drawTimeline(); refreshButtons();
   }
   else if (m.type === 'agent_status') renderAgents(m);
+  else if (m.type === 'session') {            // which recording this is on the server, and what is transcribing it
+    S.sid = m.sid || ''; S.tts = !!m.tts;
+    $('engineLine').textContent = m.stt ? 'Transcribed by ' + m.stt : ''; $('engineLine').hidden = !m.stt; refreshButtons();
+  }
+  else if (m.type === 'speakers_merged') {    // the transcriber worked out that two speaker numbers are one person
+    for (const u of S.transcript) if (u.speaker === m.from) u.speaker = m.to;
+    if (S.mine[m.from] && !S.mine[m.to]) S.mine[m.to] = S.mine[m.from]; delete S.mine[m.from];
+    relabelSpeakers();
+  }
   else if (m.type === 'status') setStatus(m.message, S.mode === 'live' || S.mode === 'demo');
 }
 function refreshButtons() {
-  const has = S.history.length > 0, fromServer = S.server && has && S.fromServer;
-  $('btnSummary').disabled = !fromServer; $('btnExport').disabled = !fromServer;
+  const has = S.history.length > 0, onServer = S.server && has && S.fromServer && !!S.sid;
+  $('btnRecap').disabled = !(has || S.transcript.length);
+  $('btnExport').disabled = !onServer; $('btnExport').title = onServer || !has ? 'Download the board as a draw.io file' : 'Only a meeting recorded in this window can be exported';
   $('btnSave').disabled = !has; $('btnPlay').disabled = !has; $('btnLive').disabled = !has;
-  $('btnDemo').disabled = S.mode === 'live';
+  $('btnDemo').disabled = S.mode === 'live'; $('btnKeys').disabled = !S.server || S.mode === 'live';
 }
 
 // ===== The board =====
@@ -599,12 +1046,18 @@ function boxOf(id) {
   let x = 0, y = 0, n = r.el; while (n && n !== ze) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
   return {x:zp.x + x, y:zp.y + y, w:r.el.offsetWidth, h:r.el.offsetHeight};
 }
-function linkGeometry(a, b) {
+function linkGeometry(a, b, others) {
   const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
   let p;
   if (Math.abs(ax - bx) > (a.w + b.w) / 2 + 10) {            // side by side: leave one flank, arrive at the other
-    const d = bx > ax ? 1 : -1, x1 = ax + d * a.w / 2, x2 = bx - d * (b.w / 2 + 3), bend = Math.max(36, Math.abs(x2 - x1) * .5);
-    p = [x1, ay, x1 + d * bend, ay, x2 - d * bend, by, x2, by];
+    // ...unless a neighbour sits right against that flank. Then the line uses the top or bottom, so it never runs across the neighbour.
+    const d = bx > ax ? 1 : -1, level = Math.abs(by - ay) <= 6, v = by > ay + 6 ? 1 : -1, end = level ? v : -v;
+    const blocked = (m, cy, dir, far) => (others || []).some(o => o !== a && o !== b && o.y < cy && o.y + o.h > cy
+      && (dir > 0 ? o.x >= m.x + m.w - 1 && o.x - m.x - m.w < 40 && o.x < far : o.x + o.w <= m.x + 1 && m.x - o.x - o.w < 40 && o.x + o.w > far));
+    const viaA = blocked(a, ay, d, bx), viaB = blocked(b, by, -d, ax);
+    const p1 = viaA ? [ax, ay + v * a.h / 2] : [ax + d * a.w / 2, ay], p2 = viaB ? [bx, by + end * (b.h / 2 + 3)] : [bx - d * (b.w / 2 + 3), by];
+    const bh = Math.max(36, Math.abs(p2[0] - p1[0]) * .5), bv = Math.max(30, Math.abs(p2[1] - p1[1]) * .5);
+    p = [p1[0], p1[1], viaA ? p1[0] : p1[0] + d * bh, viaA ? p1[1] + v * bv : p1[1], viaB ? p2[0] : p2[0] - d * bh, viaB ? p2[1] + end * bv : p2[1], p2[0], p2[1]];
   } else if (Math.abs(ay - by) > (a.h + b.h) / 2 + 10) {      // one above the other: leave the top or bottom, arrive at the other
     const d = by > ay ? 1 : -1, y1 = ay + d * a.h / 2, y2 = by - d * (b.h / 2 + 3), bend = Math.max(30, Math.abs(y2 - y1) * .5);
     p = [ax, y1, ax, y1 + d * bend, bx, y2 - d * bend, bx, y2];
@@ -615,10 +1068,10 @@ function linkGeometry(a, b) {
   return {d:`M${p[0]},${p[1]} C${p[2]},${p[3]} ${p[4]},${p[5]} ${p[6]},${p[7]}`, mx:(p[0] + 3 * p[2] + 3 * p[4] + p[6]) / 8, my:(p[1] + 3 * p[3] + 3 * p[5] + p[7]) / 8};
 }
 function drawLinks(conns, animate) {
-  const svg = $('links'), seen = new Set();
+  const svg = $('links'), seen = new Set(), boxes = new Map([...B.els.keys()].map(id => [id, boxOf(id)])), others = [...boxes.values()].filter(Boolean);
   svg.setAttribute('width', Math.max(1, B.w)); svg.setAttribute('height', Math.max(1, B.h));
   for (const c of conns) {
-    const a = boxOf(c.from), b = boxOf(c.to); if (!a || !b) continue;
+    const a = boxes.get(c.from) || boxOf(c.from), b = boxes.get(c.to) || boxOf(c.to); if (!a || !b) continue;
     const key = c.from + '>' + c.to; seen.add(key);
     let g = B.links.get(key); const isNew = !g;
     if (!g) {
@@ -626,7 +1079,7 @@ function drawLinks(conns, animate) {
       g.innerHTML = '<path class="link" marker-end="url(#arrow)"/><g class="linklabel"><rect rx="9" height="18"/><text></text></g>';
       svg.appendChild(g); B.links.set(key, g);
     }
-    const path = g.firstChild, lab = g.lastChild, geo = linkGeometry(a, b), dashed = c.style === 'dashed';
+    const path = g.firstChild, lab = g.lastChild, geo = linkGeometry(a, b, others), dashed = c.style === 'dashed';
     path.setAttribute('d', geo.d);
     if (isNew && animate) { path.setAttribute('pathLength', '1'); path.classList.add('draw'); setTimeout(() => { path.classList.remove('draw'); path.removeAttribute('pathLength'); path.classList.toggle('dashed', dashed); }, 950); }
     else if (!path.classList.contains('draw')) path.classList.toggle('dashed', dashed);
@@ -651,7 +1104,7 @@ function showTip(el) {
   for (const g of B.links.values()) g.classList.toggle('on', g.dataset.from === it.id || g.dataset.to === it.id);
 }
 function hideTip() { $('tip').classList.remove('on'); for (const g of B.links.values()) g.classList.remove('on'); }
-function clearSelection() { B.sel = null; document.querySelectorAll('.sel,.lit,.src').forEach(n => n.classList.remove('sel', 'lit', 'src')); }
+function clearSelection() { B.sel = null; S.pinned = false; document.querySelectorAll('.sel,.lit,.src').forEach(n => n.classList.remove('sel', 'lit', 'src')); }
 function selectItem(id) {          // show which transcript lines this item came from
   clearSelection(); const it = B.items.get(id), r = B.els.get(id); if (!it || !r) return;
   B.sel = id; r.el.classList.add('sel');
@@ -659,9 +1112,10 @@ function selectItem(id) {          // show which transcript lines this item came
   $('transcriptScroll').querySelectorAll('.t-entry').forEach(n => { if (src.has(+n.dataset.i)) { n.classList.add('src'); first = first || n; } });
   if (first) first.scrollIntoView({block:'center', behavior:'smooth'});
 }
-function selectUtterance(i) {      // and the other way round: what did this line put on the board
+function selectUtterance(i) {      // and the other way round: what did this line put on the board and in the record
   clearSelection(); const n = $('transcriptScroll').querySelector('.t-entry[data-i="' + i + '"]'); if (n) n.classList.add('src');
   for (const [id, it] of B.items) if ((it.src || []).includes(i)) { const r = B.els.get(id); if (r) r.el.classList.add('lit'); }
+  for (const e of liveEntries(snapAt(S.shown).ledger)) if ((e.src || []).includes(i)) { const x = $('recordList').querySelector('[data-entry="' + e.id + '"]'); if (x) x.classList.add('lit'); }
 }
 
 // ===== Side panels =====
@@ -669,35 +1123,27 @@ function addUtterance(m) {
   const u = {i:m.i != null ? m.i : S.transcript.length, t:m.t != null ? m.t : nowT(), speaker:m.speaker || 0, text:m.text};
   S.transcript.push(u); S.lastT = Math.max(S.lastT, u.t);
   const el = document.createElement('div'); el.className = 't-entry'; el.dataset.i = u.i; el.style.setProperty('--sp', spk(u.speaker));
-  el.innerHTML = '<div class="t-head"><span class="t-speaker">' + speakerName(u.speaker) + '</span><time>' + clock(u.t) + '</time></div><div class="t-text">' + esc(u.text) + '</div>';
+  el.innerHTML = '<div class="t-head">' + headHTML(u) + '</div><div class="t-text">' + esc(u.text) + '</div>';
   $('transcriptScroll').insertBefore(el, $('interim'));
   $('transcriptEmpty').hidden = true; $('interim').textContent = '';
   $('utteranceCount').textContent = S.transcript.length + (S.transcript.length === 1 ? ' line' : ' lines');
   if (!S.following && u.t > S.cur) el.classList.add('future');
   scrollTranscript();
 }
-function scrollTranscript() { if (S.following && !B.sel) { const s = $('transcriptScroll'); s.scrollTop = s.scrollHeight; } }
+function scrollTranscript() { if (S.following && !B.sel && !S.pinned) { const s = $('transcriptScroll'); s.scrollTop = s.scrollHeight; } }
 function markTranscript() {
   const limit = S.following ? Infinity : S.cur; let last = null;
   $('transcriptScroll').querySelectorAll('.t-entry').forEach(n => { const fut = S.transcript[+n.dataset.i] && S.transcript[+n.dataset.i].t > limit; n.classList.toggle('future', !!fut); if (!fut) last = n; });
-  if (!S.following && last && !B.sel) last.scrollIntoView({block:'nearest'});
-}
-function renderSide(snap, h) {
-  const notes = S.notes.filter(n => n.h <= h).slice(-30).reverse();
-  $('noteList').innerHTML = notes.length ? '<div class="list">' + notes.map(n => { const k = NOTE_KINDS[n.type] || NOTE_KINDS.fact; return '<div class="note" style="--k:' + k[1] + '"><small>' + k[0] + '</small>' + esc(n.text) + '</div>'; }).join('') + '</div>'
-    : '<div class="ph">Decisions, actions, numbers and open questions are kept here.</div>';
-  const amb = snap.ambiguities || []; $('ambSection').hidden = !amb.length;
-  $('ambList').innerHTML = amb.map(a => '<div class="amb">' + esc(a.description) + (a.suggestion ? '<small>' + esc(a.suggestion) + '</small>' : '') + '</div>').join('');
-  const topics = snap.topics || [];
-  $('topicList').innerHTML = topics.length ? '<div class="list">' + topics.map(t => '<div class="topic"><span>' + esc(t.name) + '</span><div class="bar"><i style="width:' + Math.round((t.relevance || 0) * 100) + '%"></i></div></div>').join('') + '</div>'
-    : '<div class="ph">What the conversation is mostly about.</div>';
+  if (!S.following && last && !B.sel && !S.pinned) last.scrollIntoView({block:'nearest'});
 }
 function renderAgents(data) {
-  const m = data.metrics || {};
-  $('capVisual').innerHTML = (data.agents || []).map(a => '<div class="cap-cell ' + esc(a.status) + '" title="' + esc(a.specialization + (a.task ? ': ' + a.task : '')) + '">' + (a.status === 'offline' ? '' : a.id + 1) + '</div>').join('');
+  const m = data.metrics || {}, hue = a => SPEC_HUES[a.specialization] || SPEC_HUES.ready;
+  $('capVisual').innerHTML = (data.agents || []).map(a => '<div class="cap-cell ' + esc(a.status) + '"' + (a.status === 'working' ? ' style="--job:' + hue(a) + '"' : '')
+    + ' title="Agent ' + (a.id + 1) + ': ' + esc(a.status === 'offline' ? 'asleep until the others are busy' : a.specialization + (a.task ? ', ' + a.task : '')) + '">' + (a.status === 'offline' ? '' : a.id + 1) + '</div>').join('');
   $('agentDetails').innerHTML = (data.agents || []).filter(a => a.status !== 'offline').map(a => {
-    const what = a.status === 'working' ? a.task : a.calls > 0 ? a.calls + (a.calls === 1 ? ' call, ' : ' calls, ') + a.last_latency_ms + ' ms' : 'ready';
-    return '<div class="arow"><b style="color:' + (SPEC_HUES[a.specialization] || SPEC_HUES.generalist) + '">' + esc(a.specialization) + '</b><span>' + esc(what) + '</span></div>'; }).join('');
+    const what = a.status === 'working' ? a.task : a.calls > 0 ? a.calls + (a.calls === 1 ? ' call, ' : ' calls, ') + a.last_latency_ms + ' ms' : '';
+    return '<div class="arow"><b style="color:' + hue(a) + '">' + esc(a.specialization) + '</b><span>' + esc(what) + '</span></div>'; }).join('')
+    + Object.entries(data.lenses || {}).filter(([, v]) => v.failed).map(([k, v]) => '<div class="arow bad">' + esc(k) + ': ' + v.failed + ' of ' + v.calls + (v.calls === 1 ? ' job' : ' jobs') + ' failed</div>').join('');
   $('chargePct').textContent = m.online != null ? m.available + ' of ' + m.online + ' free' : '';
   $('mCost').textContent = '$' + (m.total_cost_usd || 0).toFixed(4);
   $('mLatency').textContent = (m.avg_latency_ms || 0) + ' ms';
@@ -738,138 +1184,30 @@ function replay() {                // plays the whole meeting back in about 25 s
   S.raf = requestAnimationFrame(step);
 }
 
-// ===== Demo: a scripted meeting that needs no server and no keys =====
-// {t, s, say} is a line of transcript. {t, agent, draw} is what an agent adds to the board:
-// z zones [id, name, color], i items [id, label, visual, zone, detail, parent, type, order],
-// c connectors [from, to, label, style], n notes [type, text], a ambiguities, tp topics, m changes [id, field, value].
-const DEMO = [
-  {t:1, s:0, say:'The West region is going to run out of cordless drill kits before Black Friday.'},
-  {t:7, s:1, say:'Dallas is down to nine days of supply, and Chicago is sitting on forty percent excess.'},
-  {t:11, agent:0, draw:{z:[['stand', 'Where we stand', 'red']],
-    i:[['inv', 'Inventory position', 'chart', 'stand', 'Stock is in the wrong place, not short overall', '', 'group'],
-       ['dal', 'Dallas DC', 'warehouse', 'stand', 'Nine days of supply left', 'inv'], ['chi', 'Chicago DC', 'warehouse', 'stand', '40% excess stock', 'inv'],
-       ['bf', 'Black Friday demand', 'calendar', 'stand', 'The West region peaks that week']],
-    n:[['number', 'Dallas has nine days of supply'], ['number', 'Chicago is holding 40% excess']], tp:[['Stock imbalance', .9]]}},
-  {t:14, s:0, say:'So we have two levers. Move stock out of Chicago, or pull the Monterrey production run forward.'},
-  {t:21, s:2, say:'Moving stock is faster. Count it, book the trucks, ship, and it is on the dock in four days.'},
-  {t:26, agent:1, draw:{z:[['move', 'Lever 1: Move stock', 'blue']],
-    i:[['xfer', 'Chicago to Dallas transfer', 'truck', 'move', 'Fastest option: four days dock to dock', '', 'group'],
-       ['s1', 'Cycle count Chicago', 'checkmark', 'move', 'Confirm the excess is really there', 'xfer', 'step', 1],
-       ['s2', 'Book two truckloads', 'truck', 'move', 'Needs a carrier with capacity that week', 'xfer', 'step', 2],
-       ['s3', 'Ship and receive in Dallas', 'package', 'move', 'On the dock in four days', 'xfer', 'step', 3]],
-    c:[['chi', 'xfer', 'feeds']], tp:[['Stock imbalance', .85], ['Transfer plan', .7]]}},
-  {t:29, s:1, say:'Pulling Monterrey forward means overtime, about eighteen thousand dollars, and it still lands a week later.'},
-  {t:36, s:0, say:'Then that is the backup. We move stock first.'},
-  {t:40, agent:2, draw:{z:[['pull', 'Lever 2: Pull production forward', 'purple']],
-    i:[['mty', 'Monterrey plant', 'factory', 'pull', 'The run could move up one week'], ['ot', 'Overtime cost', 'money', 'pull', 'About $18,000'],
-       ['late', 'Lands a week later', 'clock', 'pull', 'Slower than moving stock']],
-    n:[['decision', 'Move stock first. Pulling production forward is the backup.'], ['number', 'Overtime would cost about $18,000']],
-    tp:[['Transfer plan', .8], ['Production backup', .6], ['Stock imbalance', .5]]}},
-  {t:43, s:2, say:'The risk is carrier capacity. Nobody has confirmed trucks for that week.'},
-  {t:49, s:1, say:'And if the Chicago count comes in short, the whole plan slips.'},
-  {t:53, agent:0, draw:{z:[['risk', 'Risks', 'amber']],
-    i:[['cap', 'Carrier capacity', 'warning', 'risk', 'No trucks confirmed for that week'], ['cnt', 'Count accuracy', 'question', 'risk', 'A short count in Chicago delays everything']],
-    c:[['cap', 's2', 'blocks', 'dashed']], a:[['Carrier capacity is unconfirmed', 'Which carrier, and by when?']],
-    tp:[['Carrier risk', .9], ['Transfer plan', .7], ['Production backup', .4]]}},
-  {t:56, s:0, say:'Sarah, can you own the carrier call?'},
-  {t:60, s:3, say:'Yes. I will have an answer by Friday.'},
-  {t:64, s:2, say:'I will get the cycle count started tomorrow morning.'},
-  {t:68, agent:1, draw:{z:[['own', 'Who does what', 'green']],
-    i:[['a1', 'Confirm carrier capacity', 'phone', 'own', 'Sarah, by Friday'], ['a2', 'Start the cycle count', 'calendar', 'own', 'Tomorrow morning']],
-    c:[['a1', 'cap', 'resolves']], m:[['s1', 'detail', 'Starts tomorrow morning']],
-    n:[['action', 'Sarah confirms carrier capacity by Friday'], ['action', 'Cycle count in Chicago starts tomorrow morning']]}},
-  {t:71, s:0, say:'Good. If the trucks fall through, we trigger Monterrey on Monday.'},
-  {t:76, agent:2, draw:{i:[['go', 'Go or no-go on Monday', 'flag', 'pull', 'Triggered only if the trucks fall through']],
-    n:[['decision', 'Monday is the go or no-go for Monterrey']], a:[], tp:[['Carrier risk', .8], ['Owners and dates', .7], ['Production backup', .5]]}},
-  {t:79}
-];
-function playDemo() {
-  if (isRecording) return;
-  resetSession('demo'); const run = S.demoRun, speed = 2.3;
-  setStatus('Playing the demo', true);
-  const st = {zones:[], items:[], connectors:[], topics:[], notes:[], ambiguities:[]}, specs = ['structural', 'notes', 'relationships'];
-  const agents = specs.map((sp, id) => ({id, status:'idle', specialization:sp, task:'', calls:0, last_latency_ms:0}));
-  let i = 0, pending = [], tokens = 0, calls = 0;
-  const status = () => handle({type:'agent_status', agents:agents.concat([3, 4, 5].map(id => ({id, status:'offline', specialization:'generalist', calls:0}))),
-    metrics:{online:3, available:agents.filter(a => a.status === 'idle').length, total_cost_usd:tokens * 2e-6, avg_latency_ms:calls ? 1480 : 0, total_tokens:tokens, total_extractions:calls}});
-  const next = () => {
-    if (S.demoRun !== run || S.mode !== 'demo') return;
-    const ev = DEMO[i++];
-    if (ev.say) { handle({type:'transcript', i:S.transcript.length, t:ev.t, speaker:ev.s, text:ev.say}); pending.push(S.transcript.length - 1);
-      const nx = DEMO[i]; if (nx && nx.draw) { const a = agents[nx.agent]; a.status = 'working'; a.task = pending.length + ' lines'; status(); } }
-    else if (ev.draw) {
-      const d = ev.draw, speakers = [...new Set(pending.map(n => S.transcript[n].speaker))].sort();
-      for (const z of d.z || []) st.zones.push({id:z[0], name:z[1], color:z[2]});
-      for (const it of d.i || []) st.items.push({id:it[0], label:it[1], visual:it[2], zone:it[3], detail:it[4] || '', parent:it[5] || '', item_type:it[6] || 'item', order:it[7] || 0, src:pending.slice(), speakers, t:ev.t});
-      for (const c of d.c || []) st.connectors.push({from:c[0], to:c[1], label:c[2] || '', style:c[3] || 'solid'});
-      for (const m of d.m || []) { const it = st.items.find(x => x.id === m[0]); if (it) it[m[1]] = m[2]; }
-      for (const n of d.n || []) st.notes.push({type:n[0], text:n[1]});
-      if (d.a) st.ambiguities = d.a.map(a => ({description:a[0], suggestion:a[1]}));
-      if (d.tp) st.topics = d.tp.map(t => ({name:t[0], relevance:t[1]}));
-      const a = agents[ev.agent]; a.status = 'idle'; a.task = ''; a.calls++; a.last_latency_ms = 1300 + ev.agent * 180; calls++; tokens += 2300 + st.items.length * 90; pending = [];
-      handle(Object.assign({type:'canvas_update', t:ev.t, n:S.transcript.length}, JSON.parse(JSON.stringify(st)))); status();
-    }
-    if (i >= DEMO.length) { S.lastT = ev.t; S.mode = 'review'; setStatus('Demo finished. Drag the timeline or press Replay.', false); drawTimeline(); refreshButtons(); return; }
-    S.demoTimer = setTimeout(next, (DEMO[i].t - ev.t) * 1000 / speed);
-  };
-  status(); S.demoTimer = setTimeout(next, 500);
-}
-
-// ===== Save and open a session =====
-function saveSession() {
-  const data = {app:'meeting-canvas', version:1, saved:new Date().toISOString(), duration:dur(), transcript:S.transcript, history:S.history, notes:S.notes};
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], {type:'application/json'}));
-  a.download = 'meeting-canvas-session.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-}
-function openSession(file) {
-  if (isRecording) return;
-  file.text().then(txt => {
-    const d = JSON.parse(txt);
-    if (!d || d.app !== 'meeting-canvas' || !Array.isArray(d.history) || !Array.isArray(d.transcript)) throw new Error('That file is not a Meeting Canvas session.');
-    resetSession('review');
-    d.transcript.forEach(u => addUtterance(u));
-    S.history = d.history; S.notes = Array.isArray(d.notes) ? d.notes : []; S.lastT = Math.max(d.duration || 0, S.lastT);
-    goLive(); refreshButtons(); setStatus('Opened ' + file.name, false);
-  }).catch(e => setStatus('Could not open that file: ' + e.message, false));
-}
-
-// ===== Summary and export (both ask the server about the meeting it just heard) =====
-let summaryMarkdown = '';
-function requestSummary() {
-  $('summaryModal').classList.add('open'); summaryMarkdown = '';
-  $('summaryBody').innerHTML = '<p><span class="spinner"></span>Writing the summary...</p>';
-  fetch('/summary', {method:'POST'}).then(r => { if (!r.ok) throw new Error('The server answered ' + r.status); return r.json(); })
-    .then(d => { if (d.error) throw new Error(d.error); summaryMarkdown = d.markdown || ''; $('summaryBody').innerHTML = markdownToHTML(summaryMarkdown); })
-    .catch(e => { $('summaryBody').innerHTML = '<p class="err">' + esc(e.message) + '</p>'; });
-}
-function closeSummary() { $('summaryModal').classList.remove('open'); }
-function copySummary() { if (summaryMarkdown) navigator.clipboard.writeText(summaryMarkdown); }
-function markdownToHTML(md) {
-  const fmt = t => esc(t).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*(.+?)\*/g, '<em>$1</em>');
-  let html = '', inList = false; const close = () => { if (inList) { html += '</ul>'; inList = false; } };
-  for (const l of md.split('\n')) {
-    if (/^#{2,}\s/.test(l)) { close(); html += '<h2>' + fmt(l.replace(/^#+\s/, '')) + '</h2>'; }
-    else if (l.startsWith('# ')) { close(); html += '<h1>' + fmt(l.slice(2)) + '</h1>'; }
-    else if (/^\s*[-*]\s+/.test(l)) { if (!inList) { html += '<ul>'; inList = true; } html += '<li>' + fmt(l.replace(/^\s*[-*]\s+/, '')) + '</li>'; }
-    else if (!l.trim()) close();
-    else { close(); html += '<p>' + fmt(l) + '</p>'; }
-  }
-  close(); return html;
-}
+// ===== Export =====
 function exportDiagram() {
-  fetch('/export/drawio').then(r => { if ((r.headers.get('content-type') || '').includes('json')) return r.json().then(d => { throw new Error(d.error || 'Nothing to export yet.'); }); return r.blob(); })
-    .then(blob => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'meeting-canvas-export.drawio'; document.body.appendChild(a); a.click(); a.remove(); })
+  fetch('/export/drawio?sid=' + encodeURIComponent(S.sid)).then(r => { if ((r.headers.get('content-type') || '').includes('json')) return r.json().then(d => { throw new Error(d.error || 'Nothing to export yet.'); }); return r.blob(); })
+    .then(blob => download('meeting-canvas-export.drawio', blob))
     .catch(e => setStatus(e.message, false));
 }
 
 // ===== Recording =====
-let ws = null, mediaStream = null, audioContext = null, processor = null, isRecording = false, serverHasKeys = false;
-const userKeys = {deepgram:'', anthropic:''};
+let ws = null, mediaStream = null, audioContext = null, processor = null, isRecording = false;
+const srv = {anthropic:false, elevenlabs:false, deepgram:false};        // which keys the server already holds
+const userKeys = {anthropic:'', elevenlabs:'', deepgram:''};            // keys typed into this page, kept in memory only
+const KEY_FIELDS = {anthropic:'setupAnthropicKey', elevenlabs:'setupElKey', deepgram:'setupDgKey'};
+const hasKey = k => !!(userKeys[k] || srv[k]);
+const keysReady = () => hasKey('anthropic') && (hasKey('elevenlabs') || hasKey('deepgram'));   // the agents, and one way to transcribe
+function openSetup(problem) {
+  for (const k in KEY_FIELDS) $(KEY_FIELDS[k]).placeholder = srv[k] ? 'Already set on the server' : '';
+  $('setupError').hidden = !problem; $('setupError').textContent = problem || '';
+  $('setupModal').classList.add('open');
+}
 function closeSetup() { $('setupModal').classList.remove('open'); }
 function saveSetupKeys() {
-  const dg = $('setupDgKey').value.trim(), ant = $('setupAnthropicKey').value.trim();
-  if (!dg || !ant) { $('setupError').hidden = false; $('setupError').textContent = 'Both keys are needed.'; return; }
-  userKeys.deepgram = dg; userKeys.anthropic = ant; closeSetup(); startRecording();
+  for (const k in KEY_FIELDS) userKeys[k] = $(KEY_FIELDS[k]).value.trim();
+  if (!keysReady()) return openSetup(hasKey('anthropic') ? 'Add an ElevenLabs or a Deepgram key for the live transcript.' : 'An Anthropic key is needed for the agents.');
+  closeSetup(); startRecording();
 }
 function toggleRecording() { if (isRecording) stopRecording(); else startRecording(); }
 function setRecordingUI(on) {
@@ -879,13 +1217,14 @@ function setRecordingUI(on) {
 }
 function startRecording() {
   if (!S.server) return setStatus('Recording needs the Meeting Canvas server. See the README to run it.', false);
-  if (!serverHasKeys && !userKeys.deepgram) { $('setupError').hidden = true; return $('setupModal').classList.add('open'); }
+  if (!keysReady()) return openSetup();
+  if (!navigator.mediaDevices) return setStatus('This browser only allows the microphone on https or on localhost.', false);
   navigator.mediaDevices.getUserMedia({audio:{channelCount:1, echoCancellation:true, noiseSuppression:true}}).then(stream => {
     resetSession('live'); mediaStream = stream;
     audioContext = new (window.AudioContext || window.webkitAudioContext)();
     const ratio = 16000 / audioContext.sampleRate, source = audioContext.createMediaStreamSource(stream);
     processor = audioContext.createScriptProcessor(4096, 1, 1);
-    processor.onaudioprocess = e => {            // resample to 16 kHz, 16-bit mono for Deepgram
+    processor.onaudioprocess = e => {            // resample to 16 kHz, 16-bit mono for the transcriber
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
       const f32 = e.inputBuffer.getChannelData(0); let samples = f32;
       if (Math.abs(ratio - 1) >= .01) { const n = Math.round(f32.length * ratio); samples = new Float32Array(n);
@@ -898,16 +1237,22 @@ function startRecording() {
     ws = new WebSocket((location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws'); ws.binaryType = 'arraybuffer';
     const sock = ws; let lastError = '';
     ws.onopen = () => {                          // the server expects the keys first
-      ws.send(JSON.stringify({action:'configure', deepgram_key:userKeys.deepgram || '', anthropic_key:userKeys.anthropic || ''}));
+      ws.send(JSON.stringify({action:'configure', anthropic_key:userKeys.anthropic, elevenlabs_key:userKeys.elevenlabs, deepgram_key:userKeys.deepgram}));
       setStatus('Listening', true); setRecordingUI(true); show(-1, false);
     };
-    ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.type === 'error') { lastError = m.message; stopRecording(); setStatus(m.message, false); } else handle(m); };
+    ws.onmessage = ev => {
+      const m = JSON.parse(ev.data); if (m.type !== 'error') return handle(m);
+      const early = !S.transcript.length; lastError = m.message; stopRecording(); setStatus(m.message, false);
+      // Before anything was heard it is nearly always a key, and the server says so when it knows.
+      if ((early || m.fix === 'keys') && (userKeys.anthropic || userKeys.elevenlabs || userKeys.deepgram)) openSetup(m.message);
+    };
     // stopRecording() writes "Stopped", so the reason for an unexpected stop goes on after it.
     ws.onclose = () => { if (ws && ws !== sock) return; const was = isRecording; stopRecording(); if (lastError) setStatus(lastError, false); else if (was) setStatus('Disconnected', false); };
   }).catch(err => setStatus('Microphone problem: ' + err.message, false));
 }
 function stopRecording() {
   if (S.mode === 'live') { S.lastT = Math.max(S.lastT, nowT()); S.mode = S.history.length || S.transcript.length ? 'review' : 'idle'; }
+  if (S.mode === 'idle') $('engineLine').hidden = true;
   if (processor) { processor.disconnect(); processor = null; }
   if (audioContext) { audioContext.close(); audioContext = null; }
   if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
@@ -931,7 +1276,15 @@ function triggerExtraction() { if (ws && ws.readyState === WebSocket.OPEN) ws.se
   board.addEventListener('pointerover', e => { const el = e.target.closest('[data-item]'); if (el) showTip(el); });
   board.addEventListener('pointerout', e => { const el = e.target.closest('[data-item]'); if (el && !el.contains(e.relatedTarget)) hideTip(); });
   board.addEventListener('click', e => { const el = e.target.closest('[data-item]'); if (el) selectItem(el.dataset.item); });
-  $('transcriptScroll').addEventListener('click', e => { const el = e.target.closest('.t-entry'); if (el) selectUtterance(+el.dataset.i); });
+  $('transcriptScroll').addEventListener('click', e => {
+    const sp = e.target.closest('.t-speaker'); if (sp) return renameSpeaker(+sp.dataset.s, sp);
+    const el = e.target.closest('.t-entry'); if (el && !e.target.closest('.rename')) selectUtterance(+el.dataset.i); });
+  document.addEventListener('click', e => {          // citations, the wrap-up checks and record entries all lead back to the transcript
+    const c = e.target.closest('.cite[data-line]'); if (c) return gotoLines([+c.dataset.line]);
+    const k = e.target.closest('[data-check]'); if (k) return showCheck(+k.dataset.check);
+    const en = e.target.closest('[data-entry]'), x = en && liveEntries(snapAt(S.shown).ledger).find(v => v.id === en.dataset.entry); if (x) gotoLines(x.src);
+  });
+  $('recapModal').addEventListener('pointerdown', e => { if (e.target === $('recapModal')) closeRecap(); });
   const scrubTo = e => { const r = track.getBoundingClientRect(); stopReplay(); seek(clamp((e.clientX - r.left) / r.width, 0, 1) * dur(), false); };
   track.addEventListener('pointerdown', e => { if (!S.history.length) return; scrub = true; track.setPointerCapture(e.pointerId); scrubTo(e); });
   track.addEventListener('pointermove', e => { if (scrub) scrubTo(e); });
@@ -939,7 +1292,7 @@ function triggerExtraction() { if (ws && ws.readyState === WebSocket.OPEN) ws.se
   $('fileOpen').addEventListener('change', e => { if (e.target.files[0]) openSession(e.target.files[0]); e.target.value = ''; });
   document.addEventListener('keydown', e => {
     if (e.target.closest('input,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === 'Escape') { clearSelection(); closeSummary(); closeSetup(); }
+    if (e.key === 'Escape') { clearSelection(); closeRecap(); closeSetup(); }
     else if (e.key === 'f' || e.key === 'F') toggleFocus();
     else if (e.key === '0') { setAuto(true); fitView(true); }
     else if (e.key === ' ' && e.target === document.body && S.history.length) { e.preventDefault(); replay(); }
@@ -950,11 +1303,12 @@ function triggerExtraction() { if (ws && ws.readyState === WebSocket.OPEN) ws.se
   show(-1, false); drawTimeline(); refreshButtons();
 
   // With the server running this is the recorder. Opened as a plain file, it is the demo.
-  const noServer = () => { S.server = false; $('btnRecord').disabled = true; $('ctaRecord').disabled = true; $('btnRecord').title = 'Recording needs the Meeting Canvas server';
+  const noServer = () => { S.server = false; $('btnRecord').disabled = true; $('ctaRecord').disabled = true; $('btnRecord').title = 'Recording needs the Meeting Canvas server'; refreshButtons();
     $('emptyText').textContent = 'This copy is running without the Meeting Canvas server, so it cannot record. It can still play the built-in demo and open saved sessions.';
     setStatus('Demo only: no server', false); setTimeout(() => { if (S.mode === 'idle') playDemo(); }, 900); };
   if (location.protocol === 'file:') noServer();
-  else fetch('/health').then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => { if (d.status !== 'ok') throw 0; S.server = true; serverHasKeys = !!d.server_keys; setStatus('Ready', false); }).catch(noServer);
+  else fetch('/health').then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => { if (d.status !== 'ok') throw 0; S.server = true; const e = d.engines || {};
+    Object.assign(srv, {anthropic:!!d.anthropic, elevenlabs:!!e.elevenlabs, deepgram:!!e.deepgram}); setStatus('Ready', false); refreshButtons(); }).catch(noServer);
 })();
 </script>
 </body>
