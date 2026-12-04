@@ -624,7 +624,7 @@ function fontCSS() {
     .then(css => Promise.all((css.join('\n').match(/\/\*\s*[\w-]+\s*\*\/\s*@font-face\s*\{[^}]*\}/g) || []).filter(f => /^\/\*\s*latin\s*\*\//.test(f))      // the Latin letters only
       .map(f => { const u = /url\((https:[^)]+)\)/.exec(f); return u ? file(u[1]).then(d => f.replace(u[1], d)) : f; })))
     .then(faces => faces.join('\n'));
-  fontCss = Promise.race([load, new Promise(ok => setTimeout(() => ok(''), 4000))]).catch(() => '').then(css => { if (!css) fontCss = null; return css; });
+  fontCss = Promise.race([load, new Promise(ok => setTimeout(() => ok(''), 4000))]).catch(() => '').then(css => { if (!css) setTimeout(() => { fontCss = null; }, 60000); return css; });   // no luck: try again in a minute
   return fontCss;
 }
 function boardImage() {              // the board drawn by the browser itself, so the image is what was on screen
@@ -662,20 +662,24 @@ const PAGE_CSS = 'html,body{height:auto}body.page{overflow:auto;background:#fff;
   + '.page .hint{color:#6a7684;font-size:13px;margin-top:6px}'
   + '.tl{padding:6px 10px;border-radius:6px;scroll-margin-top:24px}.tl:target{background:#ffe14d80}.tl b{font-size:13px}.tl time{color:#6a7684;font-size:12px;margin-left:6px}'
   + '@page{margin:14mm}@media print{.page main{padding:0;max-width:none}.tl,.boardwrap,tr{break-inside:avoid}.page main>h3{break-after:avoid}.page .hint{display:none}.page .foot{break-before:avoid}}';
-function recapPage() {               // one self-contained file: the recap, the board as drawn, and the transcript the citations point into
+// One self-contained file: the recap, the board as drawn, and the transcript the citations point into.
+// fonts: the web fonts as inline CSS, so the board looks the same offline. Without them the page links to them instead.
+function recapPage(fonts) {
   const m = R.model, pad = 20, k = B.w ? Math.min(1, (1030 - 2 * pad) / B.w) : 1, bw = Math.ceil(B.w * k) + 2 * pad, bh = Math.ceil(B.h * k) + 2 * pad, board = boardClone();
   board.style.cssText = 'position:absolute;left:' + pad + 'px;top:' + pad + 'px;width:' + B.w + 'px;height:' + B.h + 'px;transform:scale(' + k + ');transform-origin:0 0';
   board.querySelectorAll('[data-item]').forEach(n => { const it = B.items.get(n.dataset.item); n.removeAttribute('id'); if (it && (it.src || []).length) n.dataset.src = it.src.join(','); });
   const lines = S.transcript.map(u => '<div class="tl" id="L' + u.i + '"><b style="color:color-mix(in srgb,' + spk(u.speaker) + ' 55%,#000)">' + esc(speakerName(u.speaker)) + '</b><time>' + clock(u.t) + '</time><div>' + esc(u.text) + '</div></div>').join('');
   return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(m.subject) + '</title>'
-    + [...document.querySelectorAll('link[rel="stylesheet"]')].map(l => l.outerHTML).join('') + '<style>' + document.querySelector('style').textContent + PAGE_CSS
+    + (fonts ? '' : [...document.querySelectorAll('link[rel="stylesheet"]')].map(l => l.outerHTML).join('')) + '<style>' + (fonts || '') + document.querySelector('style').textContent + PAGE_CSS
     + '@media print{.boardwrap{zoom:' + Math.min(1, 660 / bw).toFixed(3) + '}}</style></head><body class="page"><main>'      // a printed page is about 660 px wide
     + '<h1>' + esc(m.subject) + '</h1><p class="meta">' + esc(m.when + ', ' + m.minutes + ' min, ' + m.people.join(', ')) + '</p>' + recapHTML(m, 'page')
     + (B.w ? '<h3>The board</h3><div class="boardwrap" style="width:' + bw + 'px;height:' + bh + 'px">' + board.outerHTML + '</div><p class="hint">Click anything on the board to see where it was said.</p>' : '')
     + '<h3>Transcript</h3>' + lines + '<p class="meta foot" style="margin:28px 0 0">Made with Meeting Canvas.</p></main>'
     + '<script>document.addEventListener("click",function(e){var n=e.target.closest("[data-src]");if(n)location.hash="L"+n.getAttribute("data-src").split(",")[0];});</' + 'script></body></html>';
 }
-function downloadRecapPage() { download('meeting-recap.html', recapPage(), 'text/html'); $('recapNote').textContent = 'Recap page downloaded. Open it in a browser, or print it to PDF.'; }
+function downloadRecapPage() {
+  fontCSS().then(fonts => { download('meeting-recap.html', recapPage(fonts), 'text/html'); $('recapNote').textContent = 'Recap page downloaded. Open it in a browser, or print it to PDF.'; });
+}
 function listenRecap() {
   const btn = $('btnListen'); btn.disabled = true; $('recapNote').textContent = 'Asking ElevenLabs to read it...';
   fetch('/brief/audio', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({sid:S.sid, text:spokenBrief(R.model)})})
