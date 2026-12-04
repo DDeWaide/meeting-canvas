@@ -3,254 +3,392 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Meeting Canvas v5</title>
-<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet">
+<title>Meeting Canvas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
+  /* The room is dim, the board is lit. Everything on the board is ink or sticky-note paper. */
   :root {
-    --bg: #13110f; --bg2: #1a1714; --bg3: #242019; --bg4: #2e2922;
-    --border: #3d362e; --border-light: #4d4538;
-    --text: #e8dcc8; --text-dim: #7a6f60; --text-mid: #b0a490;
-    --accent: #d4a574; --accent-glow: #d4a57444;
-    --red: #e07a5f; --green: #6ec87a; --blue: #5b9bd5; --purple: #a78bda;
-    --yellow: #e8c44a; --cyan: #5bbfbf; --pink: #d4748a; --teal: #4da89a;
-    --mono: 'DM Mono', monospace; --sans: 'DM Sans', sans-serif; --display: 'Playfair Display', serif;
+    --room: #26221e; --room-2: #2f2a25; --room-3: #3a342d; --room-line: #4a4239;
+    --chalk: #f1eadf; --chalk-mid: #c4baaa; --chalk-dim: #918777;
+    --amber: #eaa85a; --ok: #6fd3a0; --warn: #f0c75a; --bad: #ef7b63;
+    --board: #f6f7f7; --dot: #d3d9de; --paper: #ffffff; --rule: #dce2e8;
+    --ink: #17212b; --ink-mid: #4a5663; --ink-dim: #8591a0; --hi: #ffe14d;
+    --display: 'Bricolage Grotesque', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+    --text: 'Atkinson Hyperlegible', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --ease: cubic-bezier(.22, .8, .24, 1);
   }
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { background: var(--bg); color: var(--text); font-family: var(--sans); overflow: hidden; height: 100vh; }
-  .app { display: grid; grid-template-rows: 50px 1fr; grid-template-columns: 270px 1fr 250px; height: 100vh; }
-  .header { grid-column: 1/-1; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: var(--bg2); }
-  .left-panel { border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; background: var(--bg2); }
-  .canvas-area { position: relative; overflow: auto; background: var(--bg); }
-  .right-panel { border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; background: var(--bg2); }
-  .logo { font-family: var(--display); font-size: 17px; font-weight: 800; color: var(--accent); }
-  .header-center { display: flex; align-items: center; gap: 10px; }
-  .status-pill { display: flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 9px; color: var(--text-dim); background: var(--bg3); padding: 4px 10px; border-radius: 16px; }
-  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-dim); flex-shrink: 0; }
-  .status-dot.live { background: var(--green); box-shadow: 0 0 6px var(--green); animation: pulse 2s infinite; }
-  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:.4} }
-  .btn { font-family: var(--mono); font-size: 9px; padding: 5px 12px; border-radius: 5px; border: 1px solid var(--border); background: var(--bg3); color: var(--text-mid); cursor: pointer; transition: all .15s; }
-  .btn:hover { border-color: var(--accent); color: var(--text); }
-  .btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 500; }
-  .btn.recording { background: var(--red); border-color: var(--red); color: #fff; animation: recPulse 1.5s infinite; }
-  @keyframes recPulse { 0%,100%{box-shadow:0 0 0 0 rgba(224,122,95,.4)}50%{box-shadow:0 0 0 5px rgba(224,122,95,0)} }
-  .btn:disabled { opacity: .35; cursor: not-allowed; }
-  .header-controls { display: flex; gap: 5px; }
-  .panel-title { padding: 10px 14px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 8px; color: var(--text-dim); letter-spacing: .14em; text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--room); color: var(--chalk); font-family: var(--text); font-size: 14px; line-height: 1.45; overflow: hidden; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  [hidden] { display: none !important; }
 
-  /* CAPACITOR */
-  .capacitor-section { border-bottom: 1px solid var(--border); padding: 10px 14px; background: var(--bg); }
-  .cap-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-  .cap-label { font-family: var(--mono); font-size: 8px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .1em; min-width: 44px; }
-  .cap-visual { display: flex; gap: 2px; flex: 1; }
-  .cap-cell { flex: 1; height: 22px; border-radius: 3px; border: 1px solid var(--border); background: var(--bg2); position: relative; overflow: hidden; transition: all .4s; display: flex; align-items: center; justify-content: center; }
-  .cap-cell.idle { background: linear-gradient(180deg, #1a3020 0%, #172e1c 100%); border-color: var(--green); }
-  .cap-cell.working { border-color: var(--yellow); background: var(--bg2); }
-  .cap-cell.cooldown { border-color: var(--cyan); }
-  .cap-cell.initializing { border-color: var(--purple); }
-  .cap-cell.offline { opacity: .15; }
-  .cap-fill { position: absolute; left: 0; top: 0; height: 100%; border-radius: 2px; }
-  .cap-cell.idle .cap-fill { width: 100%; background: var(--green); opacity: .25; }
-  .cap-cell.working .cap-fill { background: var(--yellow); opacity: .5; animation: capWork 1.2s ease-in-out infinite; }
-  @keyframes capWork { 0%{width:15%}50%{width:85%}100%{width:15%} }
-  .cap-cell.cooldown .cap-fill { width: 50%; background: var(--cyan); opacity: .25; animation: capCool .8s ease-out; }
-  @keyframes capCool { from{width:100%}to{width:50%} }
-  .cap-cell.initializing .cap-fill { background: var(--purple); opacity: .4; animation: capInit .5s infinite; }
-  @keyframes capInit { 0%{width:0}100%{width:100%} }
-  .cap-id { position: relative; z-index: 1; font-family: var(--mono); font-size: 7px; color: var(--text); opacity: .6; }
+  .app { display: grid; grid-template-columns: 300px minmax(0, 1fr) 290px; grid-template-rows: 56px minmax(0, 1fr); height: 100vh; transition: grid-template-columns .35s var(--ease); }
+  body.focus .app { grid-template-columns: 0 minmax(0, 1fr) 0; }
+  @media (max-width: 1240px) { .app { grid-template-columns: 264px minmax(0, 1fr) 256px; } }
+  @media (max-width: 980px) { .app { grid-template-columns: 0 minmax(0, 1fr) 0; } }
 
-  .cap-charge { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-  .charge-bar-track { flex: 1; height: 5px; background: var(--bg2); border-radius: 3px; overflow: hidden; border: 1px solid var(--border); }
-  .charge-bar-fill { height: 100%; border-radius: 3px; transition: width .6s ease, background .6s; }
-  .charge-pct { font-family: var(--mono); font-size: 10px; font-weight: 600; min-width: 32px; text-align: right; }
+  /* Top bar */
+  .top { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding: 0 16px 0 18px; min-width: 0; }
+  .logo { font-family: var(--display); font-weight: 800; font-size: 21px; letter-spacing: -.02em; color: var(--amber); white-space: nowrap; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--chalk-mid); margin-right: auto; min-width: 0; }
+  .status span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--chalk-dim); }
+  .status-dot.live { background: var(--bad); box-shadow: 0 0 0 4px #ef7b6333; }
+  .actions { display: flex; gap: 6px; flex: none; }
+  .btn { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--room-line); background: transparent; color: var(--chalk-mid); font-size: 13px; white-space: nowrap; }
+  .btn:hover:not(:disabled) { background: var(--room-3); color: var(--chalk); }
+  .btn:disabled { opacity: .38; cursor: default; }
+  .btn.rec { background: var(--amber); border-color: var(--amber); color: #2a1c08; font-weight: 700; }
+  .btn.rec:hover:not(:disabled) { background: #f3b76f; color: #2a1c08; }
+  .btn.rec.on { background: var(--bad); border-color: var(--bad); color: #fff; }
 
-  .agent-details { }
-  .agent-row { display: flex; align-items: center; gap: 4px; margin-bottom: 2px; padding: 2px 4px; border-radius: 3px; }
-  .agent-row:hover { background: var(--bg3); }
-  .agent-dot { width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0; }
-  .agent-dot.idle { background: var(--green); }
-  .agent-dot.working { background: var(--yellow); animation: pulse 1s infinite; }
-  .agent-dot.cooldown { background: var(--cyan); }
-  .agent-dot.initializing { background: var(--purple); animation: pulse .5s infinite; }
-  .agent-dot.offline { background: var(--text-dim); opacity: .3; }
-  .agent-spec { font-family: var(--mono); font-size: 8px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .agent-stat { font-family: var(--mono); font-size: 7px; color: var(--text-dim); }
+  /* Side panels */
+  .side { overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+  .side h2 { font-family: var(--display); font-size: 15px; font-weight: 700; color: var(--chalk); padding: 12px 18px 8px; display: flex; justify-content: space-between; align-items: baseline; white-space: nowrap; }
+  .side h2 span { font-family: var(--text); font-weight: 400; font-size: 12px; color: var(--chalk-dim); font-variant-numeric: tabular-nums; }
+  .ph { color: var(--chalk-dim); font-size: 13px; padding: 0 18px 12px; }
+  .scroll { overflow-y: auto; min-height: 0; }
 
-  .metrics-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--bg); }
-  .metric-box { padding: 4px 6px; background: var(--bg2); border-radius: 4px; border: 1px solid var(--border); }
-  .metric-val { font-family: var(--mono); font-size: 11px; font-weight: 700; }
-  .metric-label { font-family: var(--mono); font-size: 6px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .08em; }
+  .agents { padding: 0 18px 4px; }
+  .cells { display: flex; gap: 4px; margin-bottom: 8px; }
+  .cap-cell { flex: 1; height: 24px; border-radius: 6px; border: 1px solid var(--room-line); position: relative; overflow: hidden; display: grid; place-items: center; font-size: 11px; color: var(--chalk-dim); font-variant-numeric: tabular-nums; transition: border-color .3s, opacity .3s; }
+  .cap-cell.offline { opacity: .3; }
+  .cap-cell.idle { border-color: var(--ok); color: var(--ok); }
+  .cap-cell.working { border-color: var(--job, var(--warn)); color: var(--job, var(--warn)); }
+  .cap-cell.working::before { content: ''; position: absolute; inset: 0; background: var(--job, var(--warn)); opacity: .22; transform-origin: left; animation: work 1.2s ease-in-out infinite; }
+  @keyframes work { 0%, 100% { transform: scaleX(.12); } 50% { transform: scaleX(.92); } }
+  .cap-cell.cooldown { border-color: #6fb7c9; color: #6fb7c9; }
+  .cap-cell.initializing { border-color: #b89cf0; color: #b89cf0; }
+  .arow { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; padding: 1px 0; }
+  .arow b { font-weight: 700; }
+  .arow.bad { color: var(--bad); }
+  .arow span { margin-left: auto; color: var(--chalk-dim); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 8px 18px 6px; }
+  .metric { font-size: 11.5px; color: var(--chalk-dim); }
+  .metric b { display: block; font-size: 14px; color: var(--chalk); font-variant-numeric: tabular-nums; }
 
-  /* TRANSCRIPT */
-  .transcript-scroll { flex: 1; overflow-y: auto; padding: 8px 14px; }
-  .t-entry { margin-bottom: 5px; animation: fadeUp .3s ease; }
-  @keyframes fadeUp { from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)} }
-  .t-speaker { font-family: var(--mono); font-size: 8px; letter-spacing: .05em; margin-bottom: 1px; }
-  .t-text { font-size: 11px; line-height: 1.4; color: var(--text-mid); }
-  .t-placeholder { color: var(--text-dim); font-style: italic; font-size: 11px; }
+  .transcript { flex: 1; padding: 0 12px 16px 18px; scroll-behavior: smooth; }
+  .t-entry { padding: 5px 8px 6px 10px; border-left: 3px solid var(--sp, #888); margin-bottom: 6px; border-radius: 0 6px 6px 0; cursor: pointer; transition: opacity .25s, background .25s; }
+  .t-entry:hover { background: var(--room-2); }
+  .t-head { display: flex; justify-content: space-between; font-size: 12px; }
+  .t-speaker { font-weight: 700; color: var(--sp); cursor: text; border-bottom: 1px dashed transparent; }
+  .t-speaker:hover { border-bottom-color: var(--sp); }
+  .rename { font: inherit; font-weight: 700; width: 168px; height: 20px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--sp); background: var(--room); color: var(--chalk); }
+  .engine { font-size: 12px; color: var(--chalk-dim); padding: 0 18px 8px; margin-top: -4px; }
+  .t-head time { color: var(--chalk-dim); font-variant-numeric: tabular-nums; }
+  .t-text { font-size: 14px; color: var(--chalk); }
+  .t-entry.future { opacity: .28; }
+  .t-entry.src { background: #ffe14d2e; }
+  .ping { animation: ping 1.6s ease-out; }
+  @keyframes ping { 0%, 55% { box-shadow: 0 0 0 2px var(--hi); } 100% { box-shadow: 0 0 0 2px transparent; } }
+  .interim { font-style: italic; color: var(--chalk-dim); padding: 0 8px 0 13px; min-height: 1.45em; }
 
-  /* CANVAS */
-  .canvas-inner { padding: 18px; display: flex; flex-wrap: wrap; gap: 12px; align-content: flex-start; min-height: 100%; position: relative; }
-  .connector-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
-  .zone-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 9px; padding: 11px; min-width: 210px; max-width: 420px; flex: 1 1 250px; animation: zoneIn .4s ease; }
-  @keyframes zoneIn { from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)} }
-  .zone-header { display: flex; align-items: center; gap: 6px; margin-bottom: 9px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
-  .zone-dot { width: 7px; height: 7px; border-radius: 50%; }
-  .zone-name { font-size: 12px; font-weight: 600; }
-  .zone-count { font-family: var(--mono); font-size: 8px; color: var(--text-dim); margin-left: auto; }
-  .zone-items { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
-  .group-card { width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 8px; animation: itemIn .35s ease; }
-  .group-header { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; padding-bottom: 5px; border-bottom: 1px solid var(--border); position: relative; }
-  .group-icon { width: 24px; height: 24px; }
-  .group-label { font-size: 11px; font-weight: 700; }
-  .group-detail { font-family: var(--mono); font-size: 7px; color: var(--text-dim); margin-left: auto; }
-  .group-children { display: flex; flex-wrap: wrap; gap: 4px; }
-  .child-card { display: flex; align-items: center; gap: 4px; padding: 3px 6px; background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; animation: itemIn .3s ease; transition: all .2s; position: relative; }
-  .child-card:hover { border-color: var(--accent); }
-  .child-card.new { animation: itemGlow 1.2s ease; }
-  .child-icon { width: 16px; height: 16px; flex-shrink: 0; }
-  .child-label { font-size: 9px; font-weight: 600; color: var(--text); }
-  .child-detail { font-family: var(--mono); font-size: 7px; color: var(--text-dim); }
-  .step-card { display: flex; align-items: center; gap: 5px; padding: 4px 6px; background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; width: 100%; animation: itemIn .3s ease; position: relative; }
-  .step-card:hover { border-color: var(--accent); }
-  .step-num { width: 15px; height: 15px; border-radius: 50%; background: var(--border); display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 7px; font-weight: 700; flex-shrink: 0; }
-  .step-icon { width: 16px; height: 16px; flex-shrink: 0; }
-  .step-label { font-size: 9px; font-weight: 600; flex: 1; }
-  .step-detail { font-family: var(--mono); font-size: 7px; color: var(--text-dim); }
-  .item-card { display: flex; flex-direction: column; align-items: center; padding: 6px 5px 5px; background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; width: 74px; transition: all .2s; animation: itemIn .35s ease; position: relative; }
-  .item-card:hover { border-color: var(--accent); background: var(--bg4); }
-  .item-card.new { animation: itemGlow 1.2s ease; }
-  @keyframes itemIn { from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)} }
-  @keyframes itemGlow { 0%{box-shadow:0 0 8px var(--accent-glow)}100%{box-shadow:none} }
-  .item-icon { width: 30px; height: 30px; margin-bottom: 2px; }
-  .item-label { font-size: 9px; font-weight: 600; text-align: center; line-height: 1.2; word-break: break-word; }
-  .item-detail { font-family: var(--mono); font-size: 6px; color: var(--text-dim); text-align: center; margin-top: 1px; max-height: 12px; overflow: hidden; }
-  .item-tooltip { display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: var(--bg4); border: 1px solid var(--border-light); border-radius: 6px; padding: 6px 10px; font-family: var(--sans); font-size: 10px; line-height: 1.4; color: var(--text); white-space: normal; max-width: 260px; min-width: 120px; z-index: 20; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
-  .item-card:hover .item-tooltip, .child-card:hover .item-tooltip, .step-card:hover .item-tooltip, .group-card:hover > .group-header .item-tooltip { display: block; }
-  .canvas-placeholder { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); text-align: center; pointer-events: none; }
-  .canvas-placeholder h2 { font-family: var(--display); font-size: 24px; color: #2e2922; margin-bottom: 6px; }
-  .canvas-placeholder p { font-family: var(--mono); font-size: 10px; color: var(--text-dim); max-width: 280px; line-height: 1.8; }
-  .conn-label { font-family: var(--mono); font-size: 8px; fill: var(--text-dim); }
+  .list { padding: 0 18px 10px; display: flex; flex-direction: column; gap: 9px; }
+  .entry { font-size: 13.5px; color: var(--chalk); padding: 2px 6px 4px 11px; border-left: 3px solid var(--k, #888); border-radius: 0 6px 6px 0; cursor: pointer; }
+  .entry:hover { background: var(--room-2); }
+  .entry.lit { background: #ffe14d2e; box-shadow: none; }
+  .entry.closed .etext { color: var(--chalk-dim); text-decoration: line-through; }
+  .enote { font-size: 12.5px; color: var(--chalk-mid); }
+  .emeta { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 5px; }
+  .chip-who, .chip-due, .chip-gap, .chip-done { font-size: 11.5px; line-height: 18px; padding: 0 8px; border-radius: 999px; white-space: nowrap; }
+  .chip-who { background: color-mix(in srgb, var(--k) 24%, transparent); color: var(--chalk); font-weight: 700; }
+  .chip-due { border: 1px solid var(--room-line); color: var(--chalk-mid); }
+  .chip-gap { border: 1px dashed var(--warn); color: var(--warn); }
+  .chip-done { background: var(--room-3); color: var(--chalk-mid); }
+  /* A citation: when it was said. Clicking it goes to that line of the transcript. */
+  .cites { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; vertical-align: 1px; }
+  .emeta .cites { margin-left: auto; }
+  .cite { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px 0 6px; border-radius: 6px; border: 1px solid var(--room-line); background: transparent;
+    color: var(--chalk-mid); font: inherit; font-size: 11.5px; line-height: 1; font-variant-numeric: tabular-nums; text-decoration: none; cursor: pointer; }
+  .cite::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--sp, var(--chalk-dim)); }
+  .cite:hover { border-color: var(--hi); color: var(--chalk); }
+  .more { font-size: 11.5px; color: var(--chalk-dim); }
+  .wrapup { margin: 12px 14px 2px 18px; padding: 10px 12px 11px; border-radius: 10px; border: 1px solid #f0c75a66; background: #f0c75a14; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+  .wrapup b { font-family: var(--display); font-size: 14.5px; color: var(--warn); margin-bottom: 1px; }
+  .wrapup button { background: none; border: none; padding: 0; font-size: 13.5px; color: var(--chalk); text-align: left; text-decoration: underline; text-decoration-color: #f0c75a80; text-underline-offset: 3px; }
+  .wrapup button:hover { text-decoration-color: var(--warn); }
+  .topic { display: grid; grid-template-columns: minmax(0, 1fr) 64px; gap: 10px; align-items: center; font-size: 13px; }
+  .topic span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar { height: 4px; border-radius: 2px; background: var(--room-3); }
+  .bar i { display: block; height: 100%; border-radius: 2px; background: var(--amber); transition: width .6s var(--ease); }
 
-  /* RIGHT PANEL */
-  .topics-section, .notes-section, .ambiguity-section { flex-shrink: 0; }
-  .notes-section { flex: 1; overflow-y: auto; }
-  .topic-list { padding: 6px 14px; }
-  .topic-item { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
-  .topic-bar-track { flex: 1; height: 4px; background: var(--bg); border-radius: 2px; overflow: hidden; }
-  .topic-bar-fill { height: 100%; border-radius: 2px; transition: width .8s ease; }
-  .topic-name { font-family: var(--mono); font-size: 9px; color: var(--text-mid); min-width: 55px; max-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .topic-score { font-family: var(--mono); font-size: 8px; color: var(--text-dim); min-width: 24px; text-align: right; }
-  .note-list { padding: 6px 14px; }
-  .note-item { padding: 5px 7px; margin-bottom: 3px; background: var(--bg3); border-radius: 4px; border-left: 3px solid var(--border); font-size: 10px; line-height: 1.4; color: var(--text-mid); }
-  .note-item.decision { border-left-color: var(--green); }
-  .note-item.action { border-left-color: var(--blue); }
-  .note-item.number { border-left-color: var(--yellow); }
-  .note-item.question { border-left-color: var(--purple); }
-  .note-type { font-family: var(--mono); font-size: 7px; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 1px; color: var(--text-dim); }
-  .amb-list { padding: 6px 14px; }
-  .amb-item { padding: 5px 7px; margin-bottom: 3px; background: var(--bg3); border: 1px solid var(--yellow); border-radius: 4px; font-family: var(--mono); font-size: 9px; color: var(--yellow); }
-  .amb-question { color: var(--text-mid); margin-top: 2px; font-size: 10px; font-family: var(--sans); }
+  /* The board */
+  .stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 6px 6px; }
+  body.focus .stage { padding: 0 12px 6px; }
+  .viewport { position: relative; flex: 1; min-height: 0; overflow: hidden; border-radius: 14px; cursor: grab; touch-action: none; background-color: var(--board);
+    background-image: radial-gradient(var(--dot) 1.2px, transparent 1.4px); background-size: 26px 26px;
+    box-shadow: 0 0 0 1px #0007, 0 14px 44px #0008; transition: background-position .7s var(--ease), background-size .7s var(--ease); }
+  .viewport.snap { transition: none; }
+  .viewport.panning { cursor: grabbing; }
+  #board { position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: transform .7s var(--ease); }
+  #board.snap { transition: none; }
+  #links { position: absolute; left: 0; top: 0; z-index: 3; overflow: visible; pointer-events: none; transition: opacity .3s; }   /* lines run over the zones, like marker over paper */
 
-  /* MODAL */
-  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 100; justify-content: center; align-items: center; }
+  .zone { position: absolute; left: 0; top: 0; width: 400px; padding: 14px 16px 16px 22px; color: var(--ink); border-radius: 4px 14px 14px 4px;
+    --tint: color-mix(in srgb, var(--hue) 7%, #fff); --note: color-mix(in srgb, var(--hue) 18%, #fff); --hue-ink: color-mix(in srgb, var(--hue) 76%, #000);
+    background: var(--tint); transition: transform .6s var(--ease), opacity .45s; }
+  .zone::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; border-radius: 3px; background: var(--hue); }
+  .zone.enter { opacity: 0; }
+  .zone.hot::before { animation: hot 1.6s ease-out; }
+  @keyframes hot { 0% { box-shadow: 0 0 0 0 var(--hue); } 35% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--hue) 35%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+  .zone header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+  .zone h3 { font-family: var(--display); font-size: 21px; font-weight: 700; letter-spacing: -.015em; line-height: 1.15; color: var(--hue-ink); }
+  .zcount { margin-left: auto; font-size: 12.5px; color: var(--ink-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .zbody { display: flex; flex-direction: column; gap: 10px; }
+
+  [data-item] { cursor: pointer; position: relative; }
+  .group { background: var(--paper); border: 1.5px solid var(--ink); border-radius: 10px; padding: 10px 12px 11px; }
+  .ghead { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15.5px; line-height: 1.25; }
+  .ghead svg, .step svg, .chip svg { flex: none; }
+  .gsteps { margin-top: 8px; display: flex; flex-direction: column; }
+  .gsteps:empty, .gchips:empty, .tiles:empty { display: none; }
+  .step { display: flex; align-items: center; gap: 9px; padding: 5px 4px; font-size: 14px; border-radius: 6px; }
+  .snum { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--hue); color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; position: relative; z-index: 1; font-variant-numeric: tabular-nums; }
+  .step + .step::before { content: ''; position: absolute; left: 14px; top: -9px; height: 16px; width: 2px; background: var(--hue); opacity: .4; }
+  .gchips { margin-top: 9px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: flex; align-items: center; gap: 6px; padding: 4px 11px 4px 6px; border: 1px solid var(--rule); border-radius: 999px; font-size: 13.5px; background: var(--paper); }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile { background: var(--note); border-radius: 3px; padding: 8px 9px 11px; min-height: 86px; font-size: 13.5px; font-weight: 700; line-height: 1.25; display: flex; flex-direction: column; gap: 7px; overflow-wrap: anywhere; box-shadow: 0 1px 0 #00000012, 0 4px 7px -4px #00000040; }
+  .trow { display: flex; align-items: flex-start; }
+  .who { display: flex; gap: 3px; margin-left: auto; padding-left: 6px; }
+  .who i { width: 7px; height: 7px; border-radius: 50%; background: var(--sp); box-shadow: 0 0 0 1px #0002; }
+
+  /* A new item is inked in, then swiped with a highlighter that fades. */
+  .inked { animation: ink .5s cubic-bezier(.2, .9, .3, 1.15) both; }
+  @keyframes ink { from { opacity: 0; transform: scale(.93) translateY(5px); } }
+  .lbl { background: linear-gradient(var(--hi), var(--hi)) no-repeat 0 60% / 0% 86%; }
+  .fresh > .lbl, .fresh > .ghead > .lbl { animation: swipe 3.6s ease-out both; }
+  @keyframes swipe { 0% { background-size: 0% 86%; } 12%, 76% { background-size: 100% 86%; } 100% { background-size: 100% 0%; } }
+  .upd { animation: upd 1.3s ease-out; }
+  @keyframes upd { 0%, 60% { box-shadow: 0 0 0 3px var(--hi); } 100% { box-shadow: 0 0 0 3px transparent; } }
+  .sel { outline: 2.5px solid var(--ink); outline-offset: 2px; }
+  .lit { box-shadow: 0 0 0 3px var(--hi), 0 0 0 4.5px var(--ink); }
+
+  .link { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; opacity: .5; transition: opacity .2s, stroke-width .2s; }
+  .link.dashed { stroke-dasharray: 1 7; stroke-width: 2.4; }
+  .link.draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .9s ease-out forwards; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .on > .link { opacity: 1; stroke-width: 2.8; }
+  .linklabel rect { fill: var(--ink); }
+  .linklabel text { fill: #fff; font: 700 11.5px var(--text); text-anchor: middle; dominant-baseline: central; }
+  .linklabel { opacity: .85; transition: opacity .2s; } .on > .linklabel { opacity: 1; }
+
+  .empty, .waiting { position: absolute; inset: 0; display: grid; align-content: center; justify-items: start; gap: 16px; padding: 0 9%; color: var(--ink); }
+  .empty h1 { font-family: var(--display); font-weight: 800; font-size: clamp(36px, 5.4vw, 72px); line-height: .98; letter-spacing: -.035em; max-width: 12ch; }
+  .empty p, .waiting p { font-size: 17px; color: var(--ink-mid); max-width: 46ch; }
+  .empty .row { display: flex; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+  .cta { height: 46px; padding: 0 22px; border-radius: 10px; border: 1.5px solid var(--ink); background: var(--ink); color: #fff; font-weight: 700; font-size: 15px; }
+  .cta.ghost { background: transparent; color: var(--ink); }
+  .cta:disabled { opacity: .35; cursor: default; }
+  .waiting { justify-items: center; pointer-events: none; }
+
+  .bctl { position: absolute; right: 12px; top: 12px; display: flex; gap: 6px; z-index: 5; }
+  /* Listen: what the voice has not reached yet is hidden in place, and fades in when its sentence comes */
+  body.narrating #board [data-item], body.narrating #links g { transition: opacity .55s ease; }
+  #board .nhide, #links .nhide { opacity: 0; pointer-events: none; }
+  body.narrating #tip { display: none; }      /* the board moves under the pointer while the recap is read; no hover cards then */
+  /* ...with the sentence being spoken on screen, and one tick per sentence */
+  .narr { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(860px, calc(100% - 28px)); z-index: 6; display: flex; align-items: center; gap: 14px;
+    padding: 12px 14px; border-radius: 14px; background: #17212bf5; color: #fff; box-shadow: 0 12px 32px #0b121a59; }
+  .narr[hidden] { display: none; }
+  .narr-main { flex: 1; min-width: 0; }
+  #narrCaption { display: flex; align-items: center; min-height: 2.7em; font-size: 16px; line-height: 1.35; color: #fff; }
+  .narr-ticks { display: flex; gap: 4px; margin-top: 8px; }
+  .narr-ticks button { flex: 1; height: 6px; padding: 0; border: 0; border-radius: 3px; background: #ffffff38; }
+  .narr-ticks button.done { background: #ffffffa6; }
+  .narr-ticks button.now { background: var(--hi); }
+  .narr-side { display: flex; align-items: center; gap: 8px; }
+  #narrVoice { font-size: 12px; color: #ffffffa6; white-space: nowrap; }
+  .nbtn { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid #ffffff47; background: transparent; color: #fff; font-size: 13px; text-decoration: none; white-space: nowrap; }
+  .nbtn:hover { border-color: #fff; }
+  .nbtn[hidden] { display: none; }
+  #narrPause { min-width: 76px; justify-content: center; }
+  .bbtn { height: 30px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--rule); background: #ffffffd9; color: var(--ink-mid); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .bbtn:hover { color: var(--ink); border-color: var(--ink-dim); }
+  .bbtn.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  #tip { position: fixed; z-index: 60; left: 0; top: 0; max-width: 300px; background: var(--ink); color: #fff; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.4; pointer-events: none; opacity: 0; transition: opacity .12s; box-shadow: 0 10px 28px #0006; }
+  #tip.on { opacity: 1; }
+  #tip b { display: block; font-size: 14.5px; margin-bottom: 2px; }
+  #tip .meta { margin-top: 7px; color: #b9c3cf; font-size: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  #tip .meta i { width: 8px; height: 8px; border-radius: 50%; background: var(--sp); }
+
+  /* Timeline */
+  .timeline { display: flex; align-items: center; gap: 12px; height: 46px; padding: 6px 6px 0; color: var(--chalk-mid); font-size: 13px; }
+  .track { position: relative; flex: 1; height: 28px; cursor: pointer; touch-action: none; }
+  .track::before { content: ''; position: absolute; left: 0; right: 0; top: 12.5px; height: 3px; border-radius: 2px; background: var(--room-3); }
+  .fill { position: absolute; left: 0; top: 12.5px; height: 3px; border-radius: 2px; background: var(--amber); width: 0; }
+  .tick { position: absolute; top: 8px; width: 2px; height: 12px; margin-left: -1px; background: var(--chalk-dim); border-radius: 1px; opacity: .75; }
+  .knob { position: absolute; top: 7px; left: 0; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--chalk); box-shadow: 0 0 0 3px var(--room); }
+  .clock { font-variant-numeric: tabular-nums; min-width: 88px; text-align: right; white-space: nowrap; }
+  .btn.live.behind { border-color: var(--bad); color: var(--bad); }
+
+  /* Dialogs */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: #000a; z-index: 100; justify-content: center; align-items: center; }
   .modal-overlay.open { display: flex; }
-  .modal { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; width: 650px; max-width: 90vw; max-height: 85vh; display: flex; flex-direction: column; }
-  .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--border); }
-  .modal-title { font-family: var(--display); font-size: 17px; color: var(--accent); }
-  .modal-close { background: none; border: none; color: var(--text-dim); font-size: 20px; cursor: pointer; }
-  .modal-body { flex: 1; overflow-y: auto; padding: 18px; font-size: 12px; line-height: 1.7; color: var(--text-mid); }
-  .modal-body h1 { font-family: var(--display); font-size: 18px; color: var(--accent); margin: 0 0 12px; }
-  .modal-body h2 { font-size: 13px; color: var(--text); margin: 16px 0 5px; font-weight: 600; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
-  .modal-body ul { padding-left: 16px; margin: 3px 0 8px; } .modal-body li { margin-bottom: 3px; }
-  .modal-body p { margin-bottom: 6px; }
-  .modal-footer { padding: 10px 18px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 5px; }
-  .modal-loading { text-align: center; padding: 30px; color: var(--text-dim); font-family: var(--mono); font-size: 11px; }
-  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 8px; }
-  @keyframes spin { to{transform:rotate(360deg)} }
-  ::-webkit-scrollbar { width: 3px; } ::-webkit-scrollbar-track { background: transparent; } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .modal { background: var(--room-2); border: 1px solid var(--room-line); border-radius: 14px; width: 660px; max-width: 92vw; max-height: 86vh; display: flex; flex-direction: column; }
+  .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--room-line); }
+  .modal-title { font-family: var(--display); font-size: 19px; font-weight: 700; }
+  .modal-close { background: none; border: none; color: var(--chalk-dim); font-size: 24px; line-height: 1; }
+  .modal-body { flex: 1; overflow-y: auto; padding: 18px 20px; font-size: 14px; line-height: 1.6; color: var(--chalk-mid); }
+  .modal-body h1 { font-family: var(--display); font-size: 21px; color: var(--chalk); margin: 0 0 12px; }
+  .modal-body h2 { font-family: var(--display); font-size: 16px; color: var(--chalk); margin: 18px 0 6px; }
+  .modal-body ul { padding-left: 20px; margin: 4px 0 10px; } .modal-body li { margin-bottom: 4px; } .modal-body p { margin-bottom: 8px; }
+  .modal-body label { display: block; font-size: 13px; color: var(--chalk); margin: 12px 0 5px; }
+  .modal-body input { width: 100%; height: 38px; padding: 0 11px; border-radius: 8px; border: 1px solid var(--room-line); background: var(--room); color: var(--chalk); font: inherit; }
+  .modal-body a { color: var(--amber); }
+  .modal-body h3 { font-family: var(--display); font-size: 16px; color: var(--chalk); margin: 18px 0 6px; }
+  .modal-body .hint { font-size: 13px; color: var(--chalk-dim); margin: 12px 0 0; }
+  .modal-footer { padding: 12px 20px; border-top: 1px solid var(--room-line); display: flex; justify-content: flex-end; gap: 8px; }
+  .modal.recap { width: 800px; }
+  .share { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 20px; border-bottom: 1px solid var(--room-line); }
+  .recap-subject { font-family: var(--display); font-size: 23px; font-weight: 700; line-height: 1.15; letter-spacing: -.01em; color: var(--chalk); }
+  .recap-meta { font-size: 12.5px; color: var(--chalk-dim); margin: 4px 0 14px; }
+  .recap-doc p, .recap-doc li, .recap-doc td { color: var(--chalk); }
+  .recap-doc table { border-collapse: collapse; width: 100%; }
+  .recap-doc th { text-align: left; font-size: 12px; font-weight: 400; color: var(--chalk-dim); padding: 0 14px 4px 0; }
+  .recap-doc td { padding: 6px 14px 6px 0; border-top: 1px solid var(--room-line); vertical-align: top; }
+  .recap-doc td i { color: var(--warn); font-style: normal; }
+  .recap-board { border-radius: 10px; overflow: hidden; background: var(--board); min-height: 72px; display: grid; place-items: center; }
+  .recap-board img { display: block; max-width: 100%; max-height: 600px; width: auto; height: auto; }   /* a tall board must not fill the whole recap */
+  .recap-board .ph { color: var(--ink-dim); padding: 0; }
+  .recap-note { margin-right: auto; align-self: center; font-size: 13px; color: var(--chalk-mid); }
+  .err { color: var(--bad); font-size: 13px; margin-top: 10px; }
+  .spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid var(--room-line); border-top-color: var(--amber); border-radius: 50%; animation: spin 1s linear infinite; vertical-align: -4px; margin-right: 8px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  ::-webkit-scrollbar { width: 6px; } ::-webkit-scrollbar-thumb { background: var(--room-line); border-radius: 3px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
 <div class="app">
-  <div class="header">
+  <header class="top">
     <div class="logo">Meeting Canvas</div>
-    <div class="header-center"><div class="status-pill"><div class="status-dot" id="statusDot"></div><span id="statusText">Ready</span></div></div>
-    <div class="header-controls">
-      <button class="btn" id="btnSummary" disabled onclick="requestSummary()">Summary</button>
-      <button class="btn" id="btnExport" disabled onclick="exportDiagram()">Export (.drawio)</button>
-      <button class="btn" id="btnExtract" disabled onclick="triggerExtraction()">Extract Now</button>
-      <button class="btn primary" id="btnRecord" onclick="toggleRecording()">Start Recording</button>
+    <div class="status"><span class="status-dot" id="statusDot"></span><span id="statusText">Ready</span></div>
+    <div class="actions">
+      <button class="btn" id="btnDemo" onclick="playDemo()" title="Play a scripted meeting. It needs no keys">Demo</button>
+      <button class="btn" id="btnOpen" onclick="document.getElementById('fileOpen').click()" title="Open a saved session file">Open</button>
+      <button class="btn" id="btnSave" disabled onclick="saveSession()" title="Save this meeting to a file you can open again">Save</button>
+      <button class="btn" id="btnExport" disabled onclick="exportDiagram()" title="Download the board as a draw.io file">Export to draw.io</button>
+      <button class="btn" id="btnRecap" disabled onclick="openRecap()" title="A recap that is ready to send, with the board in it">Recap</button>
+      <button class="btn" id="btnExtract" disabled onclick="triggerExtraction()" title="Send what has been said so far to the agents now">Extract now</button>
+      <button class="btn" id="btnKeys" disabled onclick="openSetup()" title="Enter or change your API keys">Keys</button>
+      <button class="btn rec" id="btnRecord" onclick="toggleRecording()">Start recording</button>
+      <input type="file" id="fileOpen" accept=".json,application/json" hidden>
     </div>
-  </div>
-  <div class="left-panel">
-    <div class="capacitor-section">
-      <div class="cap-row"><span class="cap-label">Agents</span><div class="cap-visual" id="capVisual"></div></div>
-      <div class="cap-charge"><span class="cap-label">Charge</span><div class="charge-bar-track"><div class="charge-bar-fill" id="chargeBar" style="width:100%;background:var(--green)"></div></div><span class="charge-pct" id="chargePct">100%</span></div>
-      <div class="agent-details" id="agentDetails"></div>
-    </div>
-    <div class="metrics-bar">
-      <div class="metric-box"><div class="metric-val" id="mCost" style="color:var(--green)">$0.00</div><div class="metric-label">Cost</div></div>
-      <div class="metric-box"><div class="metric-val" id="mLatency" style="color:var(--cyan)">0ms</div><div class="metric-label">Latency</div></div>
-      <div class="metric-box"><div class="metric-val" id="mTokens" style="color:var(--purple)">0</div><div class="metric-label">Tokens</div></div>
-      <div class="metric-box"><div class="metric-val" id="mExtractions">0</div><div class="metric-label">Calls</div></div>
-    </div>
-    <div class="panel-title"><span>Transcript</span><span id="utteranceCount">0</span></div>
-    <div class="transcript-scroll" id="transcriptScroll"><div class="t-placeholder">Waiting for audio...</div></div>
-  </div>
-  <div class="canvas-area" id="canvasArea">
-    <div class="canvas-placeholder" id="canvasPlaceholder"><h2>Start Speaking</h2><p>Agents extract and organize your conversation into a live whiteboard.</p></div>
-    <svg class="connector-layer" id="connectorSvg"></svg>
-    <div class="canvas-inner" id="canvasInner" style="display:none;"></div>
-  </div>
-  <div class="right-panel">
-    <div class="topics-section"><div class="panel-title"><span>Key Topics</span></div><div class="topic-list" id="topicList"><div class="t-placeholder">Topics appear as you talk...</div></div></div>
-    <div class="ambiguity-section" id="ambiguitySection" style="display:none;"><div class="panel-title"><span>Clarifications Needed</span></div><div class="amb-list" id="ambList"></div></div>
-    <div class="notes-section"><div class="panel-title"><span>Key Notes</span></div><div class="note-list" id="noteList"><div class="t-placeholder">Decisions, facts, actions captured here...</div></div></div>
-  </div>
-</div>
-<div class="modal-overlay" id="summaryModal"><div class="modal"><div class="modal-header"><div class="modal-title">Executive Summary</div><button class="modal-close" onclick="closeSummary()">&times;</button></div><div class="modal-body" id="summaryBody"></div><div class="modal-footer"><button class="btn" onclick="copySummary()">Copy</button><button class="btn primary" onclick="closeSummary()">Close</button></div></div></div>
+  </header>
 
-<!-- API Key Setup Modal -->
-<div class="modal-overlay" id="setupModal">
-  <div class="modal" style="width:480px;">
-    <div class="modal-header">
-      <div class="modal-title">Setup API Keys</div>
+  <aside class="side left">
+    <h2>Agents <span id="chargePct"></span></h2>
+    <div class="agents"><div class="cells" id="capVisual"></div><div id="agentDetails"></div></div>
+    <div class="metrics">
+      <div class="metric"><b id="mCost">$0.0000</b>cost</div>
+      <div class="metric"><b id="mLatency">0 ms</b>latency</div>
+      <div class="metric"><b id="mTokens">0</b>tokens</div>
+      <div class="metric"><b id="mExtractions">0</b>calls</div>
     </div>
-    <div class="modal-body" style="padding:20px;">
-      <p style="margin-bottom:14px;font-size:11px;line-height:1.6;">Meeting Canvas uses your own API keys for processing. Your keys are sent directly to Deepgram and Anthropic — they are never stored on our server.</p>
-      <div style="margin-bottom:12px;">
-        <label style="font-family:var(--mono);font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.1em;display:block;margin-bottom:4px;">Deepgram API Key</label>
-        <input type="password" id="setupDgKey" placeholder="dg_..." style="width:100%;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:var(--mono);font-size:11px;outline:none;" />
-        <div style="font-family:var(--mono);font-size:8px;color:var(--text-dim);margin-top:3px;">Get one free at <a href="https://console.deepgram.com" target="_blank" style="color:var(--accent);">console.deepgram.com</a></div>
+    <h2>Transcript <span id="utteranceCount"></span></h2>
+    <div class="engine" id="engineLine" hidden></div>
+    <div class="transcript scroll" id="transcriptScroll">
+      <div class="ph" id="transcriptEmpty" style="padding-left:0">What people say appears here, line by line.</div>
+      <div class="interim" id="interim"></div>
+    </div>
+  </aside>
+
+  <main class="stage">
+    <div class="viewport" id="viewport">
+      <div id="board"><svg id="links" xmlns="http://www.w3.org/2000/svg"><defs><marker id="arrow" viewBox="0 -5 10 10" refX="8.5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,-4 L9,0 L0,4 Z" fill="#17212b"/></marker></defs></svg></div>
+      <div class="empty" id="empty">
+        <h1>Talk. The board draws itself.</h1>
+        <p id="emptyText">Meeting Canvas listens to your meeting and draws it while you are still talking. Decisions, actions and risks are kept beside the board, each one linked to the moment it was said.</p>
+        <div class="row">
+          <button class="cta" id="ctaRecord" onclick="toggleRecording()">Start recording</button>
+          <button class="cta ghost" onclick="playDemo()">Watch the demo</button>
+        </div>
       </div>
-      <div style="margin-bottom:14px;">
-        <label style="font-family:var(--mono);font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.1em;display:block;margin-bottom:4px;">Anthropic API Key</label>
-        <input type="password" id="setupAnthropicKey" placeholder="sk-ant-..." style="width:100%;padding:8px 10px;background:var(--bg);border:1px solid var(--border);border-radius:5px;color:var(--text);font-family:var(--mono);font-size:11px;outline:none;" />
-        <div style="font-family:var(--mono);font-size:8px;color:var(--text-dim);margin-top:3px;">Get one at <a href="https://console.anthropic.com" target="_blank" style="color:var(--accent);">console.anthropic.com</a></div>
+      <div class="waiting" id="waiting" hidden><p>Listening. The first items appear a few seconds after someone speaks.</p></div>
+      <div class="narr" id="narr" hidden>
+        <button class="nbtn" id="narrPause" onclick="toggleNarration()" title="Pause or resume (Space)">Pause</button>
+        <div class="narr-main"><p id="narrCaption" aria-live="polite"></p><div class="narr-ticks" id="narrTicks" title="Jump to a sentence"></div></div>
+        <div class="narr-side"><span id="narrVoice"></span><a class="nbtn" id="narrSave" download="meeting-recap.mp3" hidden>Save audio</a><button class="nbtn" onclick="stopNarration()" title="Stop (Esc)">Close</button></div>
       </div>
-      <div id="setupError" style="display:none;color:var(--red);font-size:10px;margin-bottom:8px;"></div>
+      <div class="bctl">
+        <button class="bbtn on" id="btnFit" onclick="setAuto(true);fitView(true)" title="Keep the whole board in view (0)">Fit board</button>
+        <button class="bbtn" id="zoomPct" onclick="zoomTo(1)" title="Zoom to 100%">100%</button>
+        <button class="bbtn" id="btnFocus" onclick="toggleFocus()" title="Hide the side panels (F)">Focus</button>
+      </div>
     </div>
-    <div class="modal-footer">
-      <button class="btn primary" onclick="saveSetupKeys()">Save & Continue</button>
+    <div class="timeline">
+      <button class="btn" id="btnPlay" disabled onclick="replay()" title="Replay how the board was built (Space)">Replay</button>
+      <div class="track" id="track"><div id="ticks"></div><div class="fill" id="fill"></div><div class="knob" id="knob"></div></div>
+      <div class="clock" id="clock">0:00 / 0:00</div>
+      <button class="btn live" id="btnLive" disabled onclick="goLive()">Live</button>
     </div>
-  </div>
+  </main>
+
+  <aside class="side right scroll">
+    <div class="wrapup" id="wrapup" hidden></div>
+    <div id="recordList"></div>
+    <h2>Topics</h2>
+    <div id="topicList"></div>
+  </aside>
 </div>
+<div id="tip"></div>
+
+<div class="modal-overlay" id="recapModal"><div class="modal recap">
+  <div class="modal-header"><div class="modal-title">Recap</div><button class="modal-close" onclick="closeRecap()" aria-label="Close">&times;</button></div>
+  <div class="share">
+    <button class="btn" onclick="copyRecap('email')" title="Copies the recap with its formatting. Paste it into a new email">Copy for email</button>
+    <button class="btn" onclick="copyRecap('chat')" title="Copies a short version for Teams or Slack">Copy for chat</button>
+    <button class="btn" onclick="copyBoardImage()" title="Copies the board as a picture you can paste">Copy board image</button>
+    <button class="btn" onclick="downloadRecapPage()" title="One file with the recap, the board and the transcript the sources point to">Download recap page</button>
+    <button class="btn" id="btnListen" onclick="listenRecap()">Listen</button>
+  </div>
+  <div class="modal-body">
+    <div class="recap-doc" id="recapDoc"></div>
+    <h3>The board</h3>
+    <div class="recap-board" id="recapBoard"></div>
+  </div>
+  <div class="modal-footer"><span class="recap-note" id="recapNote" role="status"></span><button class="btn rec" onclick="closeRecap()">Close</button></div>
+</div></div>
+
+<div class="modal-overlay" id="setupModal"><div class="modal" style="width:500px">
+  <div class="modal-header"><div class="modal-title">Add your API keys</div><button class="modal-close" onclick="closeSetup()" aria-label="Close">&times;</button></div>
+  <div class="modal-body">
+    <p>Recording runs on your own keys. They go to this server for your session, are used only to call these services, stay in memory and are never written to disk.</p>
+    <label for="setupAnthropicKey">Anthropic key, for the agents (<a href="https://console.anthropic.com" target="_blank" rel="noopener">get one</a>)</label>
+    <input type="password" id="setupAnthropicKey" autocomplete="off">
+    <label for="setupElKey">ElevenLabs key, for the live transcript (<a href="https://elevenlabs.io/app/settings/api-keys" target="_blank" rel="noopener">get one</a>)</label>
+    <input type="password" id="setupElKey" autocomplete="off">
+    <label for="setupDgKey">Deepgram key, also for the live transcript (<a href="https://console.deepgram.com" target="_blank" rel="noopener">get one</a>)</label>
+    <input type="password" id="setupDgKey" autocomplete="off">
+    <p class="hint">One transcript key is enough. With both, ElevenLabs Scribe v3 Live does the transcribing and Deepgram steps in if it cannot start.</p>
+    <div class="err" id="setupError" hidden></div>
+  </div>
+  <div class="modal-footer"><button class="btn" onclick="closeSetup();playDemo()">Watch the demo instead</button><button class="btn rec primary" onclick="saveSetupKeys()">Save and start recording</button></div>
+</div></div>
 
 <script>
+// ===== Icons: small line drawings, one per "visual" name the agents may use =====
 function I(s,inner){return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 36 36">'+inner+'</svg>';}
-const C={amber:'#d4a574',blue:'#5b9bd5',green:'#6ec87a',purple:'#a78bda',red:'#e07a5f',yellow:'#e8c44a',cyan:'#5bbfbf',pink:'#d4748a',teal:'#4da89a',dim:'#7a6f60',bg:'#3d362e',bg2:'#2a2520',glow:'#5b9bd5'};
+const C={amber:'#c9780f',blue:'#1f6feb',green:'#1e9e62',purple:'#7c4ddb',red:'#d6453d',yellow:'#b98900',cyan:'#0f9aa8',pink:'#d8478f',teal:'#128a78',dim:'#7b8794',bg:'#ffffff',bg2:'#eef1f4',glow:'#1f6feb'};
 const ICONS={
-  warehouse:I(36,'<rect x="3" y="14" width="30" height="18" rx="2" fill="'+C.bg+'" stroke="'+C.amber+'" stroke-width="1.2"/><polygon points="1,14 18,3 35,14" fill="#4d4538" stroke="'+C.amber+'" stroke-width="1.2"/>'),
-  factory:I(36,'<rect x="3" y="16" width="30" height="16" rx="2" fill="'+C.bg+'" stroke="'+C.red+'" stroke-width="1.2"/><rect x="7" y="5" width="4" height="11" fill="#4d4538" stroke="'+C.red+'" stroke-width=".8"/><rect x="15" y="8" width="4" height="8" fill="#4d4538" stroke="'+C.red+'" stroke-width=".8"/>'),
+  warehouse:I(36,'<rect x="3" y="14" width="30" height="18" rx="2" fill="'+C.bg+'" stroke="'+C.amber+'" stroke-width="1.2"/><polygon points="1,14 18,3 35,14" fill="#e6ebf0" stroke="'+C.amber+'" stroke-width="1.2"/>'),
+  factory:I(36,'<rect x="3" y="16" width="30" height="16" rx="2" fill="'+C.bg+'" stroke="'+C.red+'" stroke-width="1.2"/><rect x="7" y="5" width="4" height="11" fill="#e6ebf0" stroke="'+C.red+'" stroke-width=".8"/><rect x="15" y="8" width="4" height="8" fill="#e6ebf0" stroke="'+C.red+'" stroke-width=".8"/>'),
   office:I(36,'<rect x="7" y="3" width="22" height="30" rx="2" fill="'+C.bg+'" stroke="'+C.blue+'" stroke-width="1.2"/><rect x="11" y="7" width="4" height="3" rx="1" fill="'+C.blue+'" opacity=".4"/><rect x="21" y="7" width="4" height="3" rx="1" fill="'+C.blue+'" opacity=".4"/><rect x="14" y="24" width="8" height="9" fill="'+C.bg2+'" stroke="'+C.blue+'" stroke-width=".7"/>'),
-  store:I(36,'<rect x="3" y="12" width="30" height="20" rx="2" fill="'+C.bg+'" stroke="'+C.green+'" stroke-width="1.2"/><rect x="3" y="8" width="30" height="6" rx="2" fill="#4d4538" stroke="'+C.green+'" stroke-width="1"/>'),
+  store:I(36,'<rect x="3" y="12" width="30" height="20" rx="2" fill="'+C.bg+'" stroke="'+C.green+'" stroke-width="1.2"/><rect x="3" y="8" width="30" height="6" rx="2" fill="#e6ebf0" stroke="'+C.green+'" stroke-width="1"/>'),
   hospital:I(36,'<rect x="6" y="6" width="24" height="26" rx="2" fill="'+C.bg+'" stroke="'+C.red+'" stroke-width="1.2"/><rect x="14" y="10" width="8" height="2" fill="'+C.red+'"/><rect x="17" y="8" width="2" height="6" fill="'+C.red+'"/>'),
-  house:I(36,'<rect x="6" y="16" width="24" height="16" rx="2" fill="'+C.bg+'" stroke="'+C.amber+'" stroke-width="1.2"/><polygon points="4,16 18,5 32,16" fill="#4d4538" stroke="'+C.amber+'" stroke-width="1"/>'),
-  truck:I(36,'<rect x="2" y="10" width="20" height="14" rx="2" fill="'+C.bg+'" stroke="'+C.amber+'" stroke-width="1.2"/><rect x="22" y="14" width="12" height="10" rx="2" fill="#4d4538" stroke="'+C.amber+'" stroke-width="1"/><circle cx="9" cy="26" r="2.5" fill="'+C.bg2+'" stroke="'+C.amber+'" stroke-width=".8"/><circle cx="30" cy="26" r="2.5" fill="'+C.bg2+'" stroke="'+C.amber+'" stroke-width=".8"/>'),
-  car:I(36,'<rect x="4" y="14" width="28" height="12" rx="3" fill="'+C.bg+'" stroke="'+C.blue+'" stroke-width="1.2"/><path d="M10,14 L14,6 L22,6 L26,14" fill="#4d4538" stroke="'+C.blue+'" stroke-width="1"/><circle cx="10" cy="28" r="2.5" fill="'+C.bg2+'" stroke="'+C.blue+'" stroke-width=".8"/><circle cx="26" cy="28" r="2.5" fill="'+C.bg2+'" stroke="'+C.blue+'" stroke-width=".8"/>'),
+  house:I(36,'<rect x="6" y="16" width="24" height="16" rx="2" fill="'+C.bg+'" stroke="'+C.amber+'" stroke-width="1.2"/><polygon points="4,16 18,5 32,16" fill="#e6ebf0" stroke="'+C.amber+'" stroke-width="1"/>'),
+  truck:I(36,'<rect x="2" y="10" width="20" height="14" rx="2" fill="'+C.bg+'" stroke="'+C.amber+'" stroke-width="1.2"/><rect x="22" y="14" width="12" height="10" rx="2" fill="#e6ebf0" stroke="'+C.amber+'" stroke-width="1"/><circle cx="9" cy="26" r="2.5" fill="'+C.bg2+'" stroke="'+C.amber+'" stroke-width=".8"/><circle cx="30" cy="26" r="2.5" fill="'+C.bg2+'" stroke="'+C.amber+'" stroke-width=".8"/>'),
+  car:I(36,'<rect x="4" y="14" width="28" height="12" rx="3" fill="'+C.bg+'" stroke="'+C.blue+'" stroke-width="1.2"/><path d="M10,14 L14,6 L22,6 L26,14" fill="#e6ebf0" stroke="'+C.blue+'" stroke-width="1"/><circle cx="10" cy="28" r="2.5" fill="'+C.bg2+'" stroke="'+C.blue+'" stroke-width=".8"/><circle cx="26" cy="28" r="2.5" fill="'+C.bg2+'" stroke="'+C.blue+'" stroke-width=".8"/>'),
   plane:I(36,'<path d="M18,2 L21,14 L32,16 L32,18 L21,17 L20,26 L24,28 L24,30 L18,27 L12,30 L12,28 L16,26 L15,17 L4,18 L4,16 L15,14 Z" fill="'+C.bg+'" stroke="'+C.blue+'" stroke-width="1.2"/>'),
   train:I(36,'<rect x="8" y="6" width="20" height="22" rx="4" fill="'+C.bg+'" stroke="'+C.green+'" stroke-width="1.2"/><rect x="12" y="10" width="12" height="6" rx="1" fill="'+C.glow+'" opacity=".3"/><circle cx="13" cy="24" r="2" fill="'+C.bg2+'" stroke="'+C.green+'" stroke-width=".8"/><circle cx="23" cy="24" r="2" fill="'+C.bg2+'" stroke="'+C.green+'" stroke-width=".8"/>'),
-  ship:I(36,'<path d="M4,24 L8,16 L28,16 L32,24 Z" fill="'+C.bg+'" stroke="'+C.cyan+'" stroke-width="1.2"/><rect x="14" y="8" width="8" height="8" fill="#4d4538" stroke="'+C.cyan+'" stroke-width=".8"/>'),
+  ship:I(36,'<path d="M4,24 L8,16 L28,16 L32,24 Z" fill="'+C.bg+'" stroke="'+C.cyan+'" stroke-width="1.2"/><rect x="14" y="8" width="8" height="8" fill="#e6ebf0" stroke="'+C.cyan+'" stroke-width=".8"/>'),
   person:I(36,'<circle cx="18" cy="11" r="6" fill="'+C.bg+'" stroke="'+C.purple+'" stroke-width="1.2"/><path d="M7,32 Q7,22 18,22 Q29,22 29,32" fill="'+C.bg+'" stroke="'+C.purple+'" stroke-width="1.2"/>'),
   team:I(36,'<circle cx="12" cy="10" r="4.5" fill="'+C.bg+'" stroke="'+C.purple+'" stroke-width="1"/><circle cx="24" cy="10" r="4.5" fill="'+C.bg+'" stroke="'+C.purple+'" stroke-width="1"/><path d="M4,28 Q4,20 12,20 Q18,20 18,24" fill="'+C.bg+'" stroke="'+C.purple+'" stroke-width="1"/><path d="M32,28 Q32,20 24,20 Q18,20 18,24" fill="'+C.bg+'" stroke="'+C.purple+'" stroke-width="1"/>'),
   chef:I(36,'<circle cx="18" cy="14" r="5" fill="'+C.bg+'" stroke="'+C.amber+'" stroke-width="1.2"/><path d="M8,32 Q8,24 18,24 Q28,24 28,32" fill="'+C.bg+'" stroke="'+C.amber+'" stroke-width="1.2"/><path d="M12,10 Q12,2 18,2 Q24,2 24,10" fill="#fff" opacity=".15" stroke="'+C.amber+'" stroke-width=".8"/>'),
@@ -283,7 +421,7 @@ const ICONS={
   cake:I(36,'<rect x="6" y="16" width="24" height="14" rx="3" fill="'+C.bg+'" stroke="'+C.pink+'" stroke-width="1.2"/><path d="M6,16 Q18,10 30,16" fill="'+C.pink+'" opacity=".15" stroke="'+C.pink+'" stroke-width=".8"/><line x1="18" y1="8" x2="18" y2="16" stroke="'+C.pink+'" stroke-width=".8"/><circle cx="18" cy="6" r="2" fill="'+C.yellow+'" opacity=".5"/>'),
   pizza:I(36,'<circle cx="18" cy="18" r="14" fill="'+C.bg+'" stroke="'+C.red+'" stroke-width="1.2"/><circle cx="14" cy="14" r="2" fill="'+C.red+'" opacity=".3"/><circle cx="22" cy="20" r="2" fill="'+C.red+'" opacity=".3"/>'),
   apple:I(36,'<path d="M18,10 Q8,10 8,20 Q8,30 18,32 Q28,30 28,20 Q28,10 18,10 Z" fill="'+C.bg+'" stroke="'+C.red+'" stroke-width="1.2"/><path d="M18,10 Q18,4 22,4" fill="none" stroke="'+C.green+'" stroke-width="1"/>'),
-  tree:I(36,'<rect x="16" y="22" width="4" height="12" fill="#4d4538" stroke="'+C.amber+'" stroke-width=".8"/><circle cx="18" cy="14" r="10" fill="'+C.bg+'" stroke="'+C.green+'" stroke-width="1.2"/>'),
+  tree:I(36,'<rect x="16" y="22" width="4" height="12" fill="#e6ebf0" stroke="'+C.amber+'" stroke-width=".8"/><circle cx="18" cy="14" r="10" fill="'+C.bg+'" stroke="'+C.green+'" stroke-width="1.2"/>'),
   mountain:I(36,'<polygon points="2,32 18,4 34,32" fill="'+C.bg+'" stroke="'+C.dim+'" stroke-width="1.2"/>'),
   sun:I(36,'<circle cx="18" cy="18" r="8" fill="'+C.bg+'" stroke="'+C.yellow+'" stroke-width="1.2"/><line x1="18" y1="4" x2="18" y2="8" stroke="'+C.yellow+'" stroke-width="1"/><line x1="18" y1="28" x2="18" y2="32" stroke="'+C.yellow+'" stroke-width="1"/><line x1="4" y1="18" x2="8" y2="18" stroke="'+C.yellow+'" stroke-width="1"/><line x1="28" y1="18" x2="32" y2="18" stroke="'+C.yellow+'" stroke-width="1"/>'),
   water:I(36,'<path d="M2,14 Q9,10 18,14 Q27,18 34,14" fill="none" stroke="'+C.blue+'" stroke-width="1.2"/><path d="M2,22 Q9,18 18,22 Q27,26 34,22" fill="none" stroke="'+C.blue+'" stroke-width="1" opacity=".6"/>'),
@@ -321,200 +459,1045 @@ const ICONS={
   generic:I(36,'<rect x="6" y="6" width="24" height="24" rx="5" fill="'+C.bg+'" stroke="'+C.dim+'" stroke-width="1.2"/><circle cx="18" cy="18" r="5" fill="none" stroke="'+C.dim+'" stroke-width=".8" opacity=".4"/>')
 };
 function iconSVG(type,sz){var s=ICONS[type]||ICONS.generic;if(sz&&sz!==36){s=s.replace(/width="\d+"/,'width="'+sz+'"').replace(/height="\d+"/,'height="'+sz+'"');}return s;}
-var ZONE_COLORS={amber:{bg:'#2e2517',border:'#d4a574',dot:'#d4a574'},blue:{bg:'#171f2e',border:'#5b9bd5',dot:'#5b9bd5'},green:{bg:'#172e1c',border:'#6ec87a',dot:'#6ec87a'},purple:{bg:'#241a2e',border:'#a78bda',dot:'#a78bda'},red:{bg:'#2e1a17',border:'#e07a5f',dot:'#e07a5f'},cyan:{bg:'#172e2e',border:'#5bbfbf',dot:'#5bbfbf'},pink:{bg:'#2e1a22',border:'#d4748a',dot:'#d4748a'},teal:{bg:'#1a2e28',border:'#4da89a',dot:'#4da89a'}};
-var SPEC_COLORS={structural:'#d4a574',notes:'#5b9bd5',relationships:'#a78bda',ambiguity:'#e8c44a',generalist:'#7a6f60'};
 
-// ===== CAPACITOR =====
-function updateAgentStatus(data){
-  var agents=data.agents, m=data.metrics;
-  var cv=document.getElementById('capVisual');cv.innerHTML='';
-  agents.forEach(function(a){
-    var cell=document.createElement('div');cell.className='cap-cell '+a.status;
-    cell.innerHTML='<div class="cap-fill"></div><span class="cap-id">'+(a.status==='offline'?'':a.id)+'</span>';
-    if(a.status==='working')cell.title=a.task;
-    cv.appendChild(cell);
-  });
-  var pct=m.capacity_pct;
-  var bar=document.getElementById('chargeBar');bar.style.width=pct+'%';
-  bar.style.background=pct>60?'var(--green)':pct>25?'var(--yellow)':'var(--red)';
-  document.getElementById('chargePct').textContent=pct+'%';
-  document.getElementById('chargePct').style.color=pct>60?'var(--green)':pct>25?'var(--yellow)':'var(--red)';
-  var ad=document.getElementById('agentDetails');ad.innerHTML='';
-  agents.filter(function(a){return a.status!=='offline';}).forEach(function(a){
-    var col=SPEC_COLORS[a.specialization]||'#7a6f60';
-    var row=document.createElement('div');row.className='agent-row';
-    var stat=a.status==='working'?a.task:a.calls>0?a.calls+' calls Â· '+a.last_latency_ms+'ms':'ready';
-    row.innerHTML='<div class="agent-dot '+a.status+'"></div><span class="agent-spec" style="color:'+col+'">'+a.specialization+'</span><span class="agent-stat">'+stat+'</span>';
-    ad.appendChild(row);
-  });
-  document.getElementById('mCost').textContent='$'+m.total_cost_usd.toFixed(4);
-  document.getElementById('mLatency').textContent=m.avg_latency_ms+'ms';
-  document.getElementById('mTokens').textContent=m.total_tokens>1000?(m.total_tokens/1000).toFixed(1)+'k':m.total_tokens;
-  document.getElementById('mExtractions').textContent=m.total_extractions;
+// ===== The record: decisions, actions, risks, open questions, key numbers =====
+// The record keeper agent sends these. Every entry knows which transcript lines it came from.
+const KIND = {decision:['Decisions', '#6fd3a0'], action:['Actions', '#7fb2ff'], risk:['Risks and issues', '#ff9a86'], question:['Open questions', '#c3a6ff'], number:['Key numbers', '#f0d264']};
+const escAttr = s => esc(s).replace(/"/g, '&quot;');
+const liveEntries = ledger => (ledger || []).filter(e => e && e.status !== 'dropped');
+const headHTML = u => '<span class="t-speaker" data-s="' + u.speaker + '" title="Click to name this speaker">' + esc(speakerName(u.speaker)) + '</span><time>' + clock(u.t) + '</time>';
+// An owner recorded as "Speaker 3" shows that speaker's name once they have one.
+const ownerLabel = o => { const m = /^speaker (\d+)$/i.exec(o || ''); return m && S.names[m[1] - 1] ? S.names[m[1] - 1] : o || ''; };
+function put(id, html) { const el = $(id); if (el._html === html) return false; el.innerHTML = el._html = html; return true; }
+
+// A citation is a small button showing when something was said. It goes back to that line of the transcript.
+// mode 'page' makes plain links instead, for the recap file, where the transcript sits further down the page.
+function cites(src, mode) {
+  const lines = (src || []).filter(i => S.transcript[i]);
+  if (!lines.length) return '';
+  return '<span class="cites">' + lines.slice(0, 4).map(i => {
+    const u = S.transcript[i], tip = escAttr(speakerName(u.speaker) + ', ' + clock(u.t) + ': ' + u.text);
+    return mode === 'page' ? '<a class="cite" href="#L' + i + '" title="' + tip + '">' + clock(u.t) + '</a>'
+      : '<button class="cite" data-line="' + i + '" title="' + tip + '" style="--sp:' + spk(u.speaker) + '">' + clock(u.t) + '</button>';
+  }).join('') + (lines.length > 4 ? '<span class="more">+' + (lines.length - 4) + '</span>' : '') + '</span>';
+}
+function gotoLines(src) {            // show these transcript lines, and keep them in view until something else is picked
+  closeRecap(); if (document.body.classList.contains('focus')) toggleFocus();
+  clearSelection(); let first = null;
+  for (const i of src || []) { const n = $('transcriptScroll').querySelector('.t-entry[data-i="' + i + '"]'); if (n) { n.classList.add('src'); flash(n, 'ping', 1700); first = first || n; } }
+  if (first) { S.pinned = true; first.scrollIntoView({block:'center', behavior:'smooth'}); }
 }
 
-// ===== CANVAS =====
-var currentZones={},currentItems={},lastConnectors=[];
-function updateCanvas(data){
-  var ph=document.getElementById('canvasPlaceholder'),inner=document.getElementById('canvasInner');
-  if(data.items&&data.items.length>0){ph.style.display='none';inner.style.display='flex';}
-  var zones=data.zones||[],items=data.items||[],connectors=data.connectors||[];
-  var newIds={};items.forEach(function(it){if(!currentItems[it.id])newIds[it.id]=true;});
-  currentZones={};zones.forEach(function(z){currentZones[z.id]=z;});
-  currentItems={};items.forEach(function(it){currentItems[it.id]=it;});
-  lastConnectors=connectors;
-  var zoneItems={},unzoned=[];
-  items.forEach(function(it){if(it.zone&&currentZones[it.zone]){if(!zoneItems[it.zone])zoneItems[it.zone]=[];zoneItems[it.zone].push(it);}else unzoned.push(it);});
-  inner.innerHTML='';
-  zones.forEach(function(z){
-    var zits=zoneItems[z.id]||[];if(!zits.length)return;
-    var colors=ZONE_COLORS[z.color]||ZONE_COLORS.amber;
-    var card=document.createElement('div');card.className='zone-card';card.id='zone-'+z.id;
-    card.style.borderColor=colors.border+'40';card.style.background=colors.bg;
-    var groups=zits.filter(function(i){return i.item_type==='group';});
-    var standalone=zits.filter(function(i){return i.item_type!=='group'&&!i.parent;});
-    var html='';
-    groups.forEach(function(g){
-      var kids=zits.filter(function(i){return i.parent===g.id;}).sort(function(a,b){return(a.order||0)-(b.order||0);});
-      var steps=kids.filter(function(c){return c.item_type==='step';});
-      var childItems=kids.filter(function(c){return c.item_type!=='step';});
-      html+='<div class="group-card" id="item-'+g.id+'"><div class="group-header">'+(g.detail?'<div class="item-tooltip">'+esc(g.detail)+'</div>':'')+'<div class="group-icon">'+iconSVG(g.visual,24)+'</div><div class="group-label">'+esc(g.label)+'</div></div><div class="group-children">';
-      childItems.forEach(function(c){html+='<div class="child-card'+(newIds[c.id]?' new':'')+'" id="item-'+c.id+'">'+(c.detail?'<div class="item-tooltip">'+esc(c.detail)+'</div>':'')+'<div class="child-icon">'+iconSVG(c.visual,16)+'</div><div><div class="child-label">'+esc(c.label)+'</div></div></div>';});
-      steps.forEach(function(s,i){html+='<div class="step-card'+(newIds[s.id]?' new':'')+'" id="item-'+s.id+'">'+(s.detail?'<div class="item-tooltip">'+esc(s.detail)+'</div>':'')+'<div class="step-num">'+(s.order||i+1)+'</div><div class="step-icon">'+iconSVG(s.visual,16)+'</div><div class="step-label">'+esc(s.label)+'</div></div>';});
-      html+='</div></div>';
-    });
-    standalone.forEach(function(it){html+=renderItem(it,!!newIds[it.id]);});
-    card.innerHTML='<div class="zone-header"><div class="zone-dot" style="background:'+colors.dot+'"></div><div class="zone-name">'+esc(z.name)+'</div><div class="zone-count">'+zits.length+'</div></div><div class="zone-items">'+html+'</div>';
-    inner.appendChild(card);
-  });
-  if(unzoned.length){var c=document.createElement('div');c.className='zone-card';c.id='zone-other';c.innerHTML='<div class="zone-header"><div class="zone-dot" style="background:#7a6f60"></div><div class="zone-name">Other</div><div class="zone-count">'+unzoned.length+'</div></div><div class="zone-items">'+unzoned.map(function(i){return renderItem(i,!!newIds[i.id]);}).join('')+'</div>';inner.appendChild(c);}
-  updateTopics(data.topics);updateNotes(data.notes);updateAmbiguities(data.ambiguities);
-  document.getElementById('statusText').textContent=zones.filter(function(z){return(zoneItems[z.id]||[]).length>0;}).length+' zones Â· '+items.length+' items';
-  if(items.length>0){document.getElementById('btnSummary').disabled=false;document.getElementById('btnExport').disabled=false;}
-  requestAnimationFrame(function(){requestAnimationFrame(drawConnectors);});
+function entryHTML(e) {
+  const k = KIND[e.kind] || KIND.number, open = e.status === 'open', act = e.kind === 'action' && open, owner = ownerLabel(e.owner);
+  const meta = (owner ? '<span class="chip-who">' + esc(owner) + '</span>' : act ? '<span class="chip-gap">no owner</span>' : '')
+    + (e.due ? '<span class="chip-due">' + esc(e.due) + '</span>' : act ? '<span class="chip-gap">no date</span>' : '')
+    + (open ? '' : '<span class="chip-done">' + (e.status === 'done' ? (e.kind === 'question' ? 'answered' : 'done') : esc(e.status)) + '</span>');
+  return '<div class="entry' + (open ? '' : ' closed') + '" data-entry="' + escAttr(e.id) + '" style="--k:' + k[1] + '" title="Show where this was said"><div class="etext">' + esc(e.text) + '</div>'
+    + (e.note ? '<div class="enote">' + esc(e.note) + '</div>' : '') + '<div class="emeta">' + meta + cites(e.src) + '</div></div>';
 }
-function renderItem(item,isNew){
-  var d=item.detail||'',td=d.length>26?d.substring(0,24)+'...':d;
-  return '<div class="item-card'+(isNew?' new':'')+'" id="item-'+item.id+'">'+(d?'<div class="item-tooltip">'+esc(d)+'</div>':'')+'<div class="item-icon">'+iconSVG(item.visual,30)+'</div><div class="item-label">'+esc(item.label)+'</div>'+(td?'<div class="item-detail">'+esc(td)+'</div>':'')+'</div>';
+// What a project manager checks before people leave the room: every action has an owner and a date, and nothing is left hanging.
+function wrapChecks(led) {
+  const acts = led.filter(e => e.kind === 'action' && e.status === 'open'), out = [], say = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const noOwner = acts.filter(e => !e.owner), noDate = acts.filter(e => !e.due), open = led.filter(e => e.kind === 'question' && e.status === 'open');
+  if (noOwner.length) out.push([say(noOwner.length, 'action has no owner', 'actions have no owner'), noOwner]);
+  if (noDate.length) out.push([say(noDate.length, 'action has no date', 'actions have no date'), noDate]);
+  if (open.length) out.push([say(open.length, 'question is still open', 'questions are still open'), open]);
+  return out;
 }
-function drawConnectors(){
-  var svg=document.getElementById('connectorSvg'),ca=document.getElementById('canvasArea');
-  svg.setAttribute('width',ca.scrollWidth);svg.setAttribute('height',ca.scrollHeight);
-  svg.innerHTML='<defs><marker id="ah" viewBox="0 -4 8 8" refX="6" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,-3 L7,0 L0,3" fill="#7a6f60"/></marker></defs>';
-  lastConnectors.forEach(function(c){
-    var f=document.getElementById('item-'+c.from),t=document.getElementById('item-'+c.to)||document.getElementById('zone-'+c.to);
-    if(!f||!t)return;
-    var cr=ca.getBoundingClientRect(),fr=f.getBoundingClientRect(),tr=t.getBoundingClientRect();
-    var x1=fr.left+fr.width/2-cr.left+ca.scrollLeft,y1=fr.top+fr.height/2-cr.top+ca.scrollTop;
-    var x2=tr.left+tr.width/2-cr.left+ca.scrollLeft,y2=tr.top+tr.height/2-cr.top+ca.scrollTop;
-    var mx=(x1+x2)/2;
-    var p=document.createElementNS('http://www.w3.org/2000/svg','path');
-    p.setAttribute('d','M'+x1+','+y1+' Q'+mx+','+Math.min(y1,y2-35)+' '+x2+','+y2);
-    p.setAttribute('fill','none');p.setAttribute('stroke','#7a6f60');p.setAttribute('stroke-width','1');
-    p.setAttribute('marker-end','url(#ah)');p.setAttribute('opacity','.5');
-    if(c.style==='dashed')p.setAttribute('stroke-dasharray','4 3');
-    svg.appendChild(p);
-    if(c.label){
-      var bg=document.createElementNS('http://www.w3.org/2000/svg','rect');
-      bg.setAttribute('x',mx-c.label.length*2.5);bg.setAttribute('y',Math.min(y1,y2)-42);
-      bg.setAttribute('width',c.label.length*5);bg.setAttribute('height',12);bg.setAttribute('rx','3');bg.setAttribute('fill','#13110f');
-      svg.appendChild(bg);
-      var txt=document.createElementNS('http://www.w3.org/2000/svg','text');
-      txt.setAttribute('x',mx);txt.setAttribute('y',Math.min(y1,y2)-33);
-      txt.setAttribute('text-anchor','middle');txt.setAttribute('class','conn-label');txt.textContent=c.label;
-      svg.appendChild(txt);
+function renderSide(snap, h, animate) {
+  const led = liveEntries(snap.ledger), checks = wrapChecks(led); S.checks = checks;
+  put('wrapup', '<b>Before you wrap up</b>' + checks.map((c, i) => '<button data-check="' + i + '">' + c[0] + '</button>').join(''));
+  $('wrapup').hidden = !checks.length;
+  const changed = put('recordList', led.length ? Object.keys(KIND).map(kind => { const rows = led.filter(e => e.kind === kind);
+      return rows.length ? '<h2>' + KIND[kind][0] + ' <span>' + rows.length + '</span></h2><div class="list">' + rows.map(entryHTML).join('') + '</div>' : ''; }).join('')
+    : '<h2>The record</h2><div class="ph">Decisions, actions with their owners, risks and open questions are kept here. Each one links back to the moment it was said.</div>');
+  const sigs = new Map(led.map(e => [e.id, JSON.stringify(e)]));
+  if (changed && animate) for (const [id, sig] of sigs) if (S.seen.get(id) !== sig) { const n = $('recordList').querySelector('[data-entry="' + id + '"]'); if (n) flash(n, 'ping', 1700); }
+  S.seen = sigs;
+  const topics = snap.topics || [];
+  put('topicList', topics.length ? '<div class="list">' + topics.map(t => '<div class="topic"><span>' + esc(t.name) + '</span><div class="bar"><i style="width:' + Math.round((t.relevance || 0) * 100) + '%"></i></div></div>').join('') + '</div>'
+    : '<div class="ph">What the conversation is mostly about.</div>');
+}
+function showCheck(i) {
+  let first = null;
+  for (const e of (S.checks[i] || [0, []])[1]) { const n = $('recordList').querySelector('[data-entry="' + e.id + '"]'); if (n) { flash(n, 'ping', 1700); first = first || n; } }
+  if (first) first.scrollIntoView({block:'center', behavior:'smooth'});
+}
+
+// ----- Speaker names -----
+function relabelSpeakers() {
+  if (document.activeElement && document.activeElement.classList.contains('rename')) return;
+  $('transcriptScroll').querySelectorAll('.t-entry').forEach(n => { const u = S.transcript[+n.dataset.i]; if (u) { n.style.setProperty('--sp', spk(u.speaker)); n.firstChild.innerHTML = headHTML(u); } });
+}
+function renameSpeaker(s, el) {
+  const inp = document.createElement('input'); inp.className = 'rename'; inp.value = S.names[s] || ''; inp.placeholder = 'Name for Speaker ' + (s + 1); inp.maxLength = 40;
+  el.replaceWith(inp); inp.focus(); let over = false;
+  const done = save => { if (over) return; over = true; const name = inp.value.trim().replace(/\s+/g, ' '); inp.blur();
+    if (save && name !== (S.names[s] || '')) {
+      if (name) S.names[s] = S.mine[s] = name; else { delete S.names[s]; delete S.mine[s]; }     // S.mine: names typed on this screen
+      if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({action:'name_speaker', speaker:s, name})); }
+    relabelSpeakers(); show(S.shown, false); };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') done(true); else if (e.key === 'Escape') done(false); });
+  inp.addEventListener('blur', () => done(true));
+}
+
+// ===== Recap: something ready to send, with the board exactly as it was drawn =====
+// The server writes only the subject line, the bottom-line summary and the chat version. Everything
+// else is the record, so the recap also works for the demo and for a saved session with no server.
+const R = {model:null, img:null, url:''};
+function recapModel(parts) {
+  const led = liveEntries(snapAt(S.history.length - 1).ledger), of = (k, open) => led.filter(e => e.kind === k && (!open || e.status === 'open'));
+  return {subject:(parts && parts.subject) || 'Meeting recap', summary:(parts && parts.summary) || [], chat:(parts && parts.chat) || '',
+    decisions:of('decision'), actions:of('action', true), risks:of('risk', true), questions:of('question', true), numbers:of('number'),
+    people:[...new Set(S.transcript.map(u => speakerName(u.speaker)))], minutes:Math.max(1, Math.round(dur() / 60)),
+    when:new Date(S.started || Date.now()).toLocaleDateString(undefined, {year:'numeric', month:'long', day:'numeric'})};
+}
+// mode: 'app' (citations are buttons), 'page' (citations are links), 'email' (no citations, styles written inline)
+function recapHTML(m, mode) {
+  const c = src => mode === 'email' ? '' : ' ' + cites(src, mode), td = mode === 'email' ? ' style="border:1px solid #c9d0d8;padding:5px 9px;text-align:left;vertical-align:top"' : '';
+  const sec = (title, rows, fn) => rows.length ? '<h3>' + title + '</h3><ul>' + rows.map(e => '<li>' + fn(e) + '</li>').join('') + '</ul>' : '';
+  return (m.summary.length ? '<p>' + m.summary.map(s => esc(s.text) + c(s.src)).join(' ') + '</p>' : '')
+    + sec('Decisions', m.decisions, e => esc(e.text) + c(e.src))
+    + (m.actions.length ? '<h3>Actions</h3><table' + (mode === 'email' ? ' style="border-collapse:collapse"' : '') + '><tr><th' + td + '>Who</th><th' + td + '>What</th><th' + td + '>By when</th></tr>'
+        + m.actions.map(e => '<tr><td' + td + '>' + (e.owner ? esc(ownerLabel(e.owner)) : '<i>No owner yet</i>') + '</td><td' + td + '>' + esc(e.text) + c(e.src) + '</td><td' + td + '>' + (e.due ? esc(e.due) : '<i>No date yet</i>') + '</td></tr>').join('') + '</table>' : '')
+    + sec('Risks and issues', m.risks, e => esc(e.text) + (e.owner ? ' (' + esc(ownerLabel(e.owner)) + ')' : '') + c(e.src))
+    + sec('Open questions', m.questions, e => esc(e.text) + c(e.src))
+    + sec('Key numbers', m.numbers, e => esc(e.text) + c(e.src));
+}
+const BULLET = String.fromCharCode(8226);
+const actionLine = e => (ownerLabel(e.owner) || 'No owner yet') + ': ' + e.text + (e.due ? ' (' + e.due + ')' : '');
+const footLine = m => 'Recorded with Meeting Canvas on ' + m.when + ', ' + m.minutes + ' min.';
+function recapText(m) {
+  const sec = (title, rows, fn) => rows.length ? '\n' + title + '\n' + rows.map(e => '- ' + fn(e)).join('\n') + '\n' : '';
+  return 'Subject: ' + m.subject + '\n\n' + (m.summary.length ? m.summary.map(s => s.text).join(' ') + '\n' : '')
+    + sec('Decisions', m.decisions, e => e.text) + sec('Actions', m.actions, actionLine)
+    + sec('Risks and issues', m.risks, e => e.text + (e.owner ? ' (' + ownerLabel(e.owner) + ')' : '')) + sec('Open questions', m.questions, e => e.text) + sec('Key numbers', m.numbers, e => e.text)
+    + '\n' + footLine(m) + '\n';
+}
+const chatLead = m => m.chat || m.summary.map(s => s.text).join(' ');
+function recapChat(m) {
+  return [m.subject, chatLead(m)].filter(Boolean).join('\n') + (m.actions.length ? '\nActions:\n' + m.actions.map(e => BULLET + ' ' + actionLine(e)).join('\n') : '');
+}
+function recapChatHTML(m) {
+  return '<p><b>' + esc(m.subject) + '</b></p>' + (chatLead(m) ? '<p>' + esc(chatLead(m)) + '</p>' : '')
+    + (m.actions.length ? '<p><b>Actions</b></p><ul>' + m.actions.map(e => '<li>' + esc(actionLine(e)) + '</li>').join('') + '</ul>' : '');
+}
+function openRecap() {
+  if (!S.history.length && !S.transcript.length) return;
+  stopReplay(); if (!S.following) goLive();
+  $('recapModal').classList.add('open'); $('recapNote').textContent = '';
+  if (S.recap && S.fromServer && S.recapAt !== S.history.length) S.recap = null;     // more was said since the summary was written
+  const eleven = S.server && S.fromServer && S.tts && !!S.sid; $('btnListen').disabled = !S.history.length;
+  $('btnListen').title = 'Hear the recap while the board builds itself again, in ' + (eleven ? 'an ElevenLabs voice' : 'this browser\'s voice');
+  R.model = recapModel(S.recap); renderRecap(); recapBoard();
+  if (!S.recap && S.fromServer && S.server && S.sid) {
+    const at = S.history.length; $('recapNote').textContent = 'Writing the summary...'; $('btnListen').disabled = true;     // Listen waits for the summary it is going to read
+    fetch('/recap?sid=' + encodeURIComponent(S.sid), {method:'POST'}).then(r => r.json())
+      .then(d => { if (d.error) throw new Error(d.error); S.recap = d; S.recapAt = at; $('recapNote').textContent = ''; R.model = recapModel(d); renderRecap(); })
+      .catch(e => { $('recapNote').textContent = 'The summary could not be written: ' + e.message; })
+      .then(() => { $('btnListen').disabled = !S.history.length; });
+  }
+}
+function closeRecap() { $('recapModal').classList.remove('open'); }
+function renderRecap() {
+  const m = R.model, doc = recapHTML(m, 'app');
+  $('recapDoc').innerHTML = '<div class="recap-subject">' + esc(m.subject) + '</div><div class="recap-meta">' + esc(m.when + ', ' + m.minutes + ' min, ' + m.people.join(', ')) + '</div>'
+    + (doc || '<p>Nothing is on the record yet.</p>');
+}
+function recapBoard() {
+  R.img = null; if (R.url) URL.revokeObjectURL(R.url); R.url = '';
+  $('recapBoard').innerHTML = '<span class="ph">Drawing the board...</span>';
+  boardImage().then(blob => { R.img = blob; R.url = URL.createObjectURL(blob); $('recapBoard').innerHTML = '<img alt="The meeting board" src="' + R.url + '">'; })
+    .catch(e => { $('recapBoard').innerHTML = '<span class="ph">No board image: ' + esc(e.message) + '.</span>'; });
+}
+function copyRecap(kind) {
+  const m = R.model, chat = kind === 'chat', text = chat ? recapChat(m) : recapText(m);
+  const html = chat ? recapChatHTML(m) : '<p><b>' + esc(m.subject) + '</b></p>' + recapHTML(m, 'email') + '<p style="color:#6a7684">' + esc(footLine(m)) + '</p>';
+  const done = () => { $('recapNote').textContent = chat ? 'Chat message copied.' : 'Email copied. Its first line is the subject.'; };
+  const fail = e => { $('recapNote').textContent = 'Copying is blocked here: ' + e.message; };
+  const plain = () => navigator.clipboard.writeText(text).then(done, fail);
+  if (!navigator.clipboard) return fail(new Error('this page has no clipboard access'));
+  if (!window.ClipboardItem || !navigator.clipboard.write) return plain();
+  navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html], {type:'text/html'}), 'text/plain':new Blob([text], {type:'text/plain'})})]).then(done, plain);
+}
+
+// ----- The board as an image and as a page -----
+function boardClone() {
+  const c = $('board').cloneNode(true); c.removeAttribute('id');
+  c.querySelectorAll('*').forEach(n => n.classList && n.classList.remove('fresh', 'inked', 'upd', 'sel', 'lit', 'hot', 'enter', 'on', 'draw', 'ping'));
+  const links = c.querySelector('svg'); if (links) links.style.opacity = '';
+  return c;
+}
+// The web fonts, written into the image itself. An image cannot load them from the network, and with
+// other letters the text would wrap differently from the board on screen.
+let fontCss = null;
+function fontCSS() {
+  if (fontCss) return fontCss;
+  const asData = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
+  const files = new Map(), file = u => files.get(u) || files.set(u, fetch(u).then(r => r.blob()).then(asData)).get(u);      // several weights often share one file
+  const load = Promise.all([...document.querySelectorAll('link[rel="stylesheet"]')].map(l => fetch(l.href).then(r => r.ok ? r.text() : '')))
+    .then(css => Promise.all((css.join('\n').match(/\/\*\s*[\w-]+\s*\*\/\s*@font-face\s*\{[^}]*\}/g) || []).filter(f => /^\/\*\s*latin\s*\*\//.test(f))      // the Latin letters only
+      .map(f => { const u = /url\((https:[^)]+)\)/.exec(f); return u ? file(u[1]).then(d => f.replace(u[1], d)) : f; })))
+    .then(faces => faces.join('\n'));
+  fontCss = Promise.race([load, new Promise(ok => setTimeout(() => ok(''), 4000))]).catch(() => '').then(css => { if (!css) setTimeout(() => { fontCss = null; }, 60000); return css; });   // no luck: try again in a minute
+  return fontCss;
+}
+function boardImage() {              // the board drawn by the browser itself, so the image is what was on screen
+  if (!B.w) return Promise.reject(new Error('the board is empty'));
+  return fontCSS().then(fonts => new Promise((resolve, reject) => {
+    const M = 28, w = B.w + 2 * M, h = B.h + 2 * M, c = boardClone();
+    c.style.cssText = 'position:absolute;left:' + M + 'px;top:' + M + 'px;width:' + B.w + 'px;height:' + B.h + 'px;transform:none';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject width="100%" height="100%">'
+      + '<div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:' + w + 'px;height:' + h + 'px;background:#f6f7f7 radial-gradient(#d3d9de 1.2px, transparent 1.4px) 0 0 / 26px 26px;font-family:var(--text);font-size:14px;line-height:1.45">'
+      + '<style><![CDATA[' + fonts + document.querySelector('style').textContent + ']]></style>' + new XMLSerializer().serializeToString(c) + '</div></foreignObject></svg>';
+    const img = new Image();
+    img.onload = () => { const k = Math.min(2, 8000 / Math.max(w, h)), cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+      const cx = cv.getContext('2d'); cx.scale(k, k); cx.drawImage(img, 0, 0);
+      try { cv.toBlob(b => b ? resolve(b) : reject(new Error('the browser returned no image')), 'image/png'); } catch (e) { reject(new Error('this browser does not allow it')); } };
+    img.onerror = () => reject(new Error('this browser could not draw it'));
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }));
+}
+function download(name, data, type) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], {type})); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function downloadBoardImage() { download('meeting-board.png', R.img); $('recapNote').textContent = 'Board image downloaded.'; }
+function copyBoardImage() {
+  if (!R.img) return void ($('recapNote').textContent = 'The board image is not ready yet.');
+  if (!window.ClipboardItem || !navigator.clipboard || !navigator.clipboard.write) return downloadBoardImage();
+  navigator.clipboard.write([new ClipboardItem({'image/png':R.img})]).then(() => { $('recapNote').textContent = 'Board image copied. Paste it into your message.'; }, downloadBoardImage);
+}
+const PAGE_CSS = 'html,body{height:auto}body.page{overflow:auto;background:#fff;color:#17212b;font-size:15px}.page main{max-width:1080px;margin:0 auto;padding:44px 24px 80px}'
+  + '.page h1{font-family:var(--display);font-size:36px;line-height:1.05;letter-spacing:-.02em;margin-bottom:6px}.page .meta{color:#6a7684;font-size:13px;margin-bottom:22px}'
+  + '.page main>h3{font-family:var(--display);font-size:19px;margin:26px 0 8px}.page main>p{max-width:72ch}.page main>ul{padding-left:20px}.page main>ul>li{margin:3px 0}'
+  + '.page main>table{border-collapse:collapse}.page th,.page td{text-align:left;padding:6px 16px 6px 0;border-bottom:1px solid #dce2e8;vertical-align:top}.page th{font-size:12.5px;color:#6a7684;font-weight:400}.page td i{color:#a35a00;font-style:normal}'
+  + '.page .cites{margin-left:2px}.page .cite{border-color:#cfd6dd;color:#4a5663;height:19px}.page .cite::before{display:none}.page .cite:hover{border-color:#17212b;color:#17212b}.page .more{color:#6a7684}'
+  + '.boardwrap{position:relative;overflow:hidden;max-width:100%;font-size:14px;line-height:1.45;background:#f6f7f7 radial-gradient(#d3d9de 1.2px,transparent 1.4px) 0 0/26px 26px;border:1px solid #dce2e8;border-radius:12px}'
+  + '.page .hint{color:#6a7684;font-size:13px;margin-top:6px}'
+  + '.tl{padding:6px 10px;border-radius:6px;scroll-margin-top:24px}.tl:target{background:#ffe14d80}.tl b{font-size:13px}.tl time{color:#6a7684;font-size:12px;margin-left:6px}'
+  + '@page{margin:14mm}@media print{.page main{padding:0;max-width:none}.tl,.boardwrap,tr{break-inside:avoid}.page main>h3{break-after:avoid}.page .hint{display:none}.page .foot{break-before:avoid}}';
+// One self-contained file: the recap, the board as drawn, and the transcript the citations point into.
+// fonts: the web fonts as inline CSS, so the board looks the same offline. Without them the page links to them instead.
+function recapPage(fonts) {
+  const m = R.model, pad = 20, k = B.w ? Math.min(1, (1030 - 2 * pad) / B.w) : 1, bw = Math.ceil(B.w * k) + 2 * pad, bh = Math.ceil(B.h * k) + 2 * pad, board = boardClone();
+  board.style.cssText = 'position:absolute;left:' + pad + 'px;top:' + pad + 'px;width:' + B.w + 'px;height:' + B.h + 'px;transform:scale(' + k + ');transform-origin:0 0';
+  board.querySelectorAll('[data-item]').forEach(n => { const it = B.items.get(n.dataset.item); n.removeAttribute('id'); if (it && (it.src || []).length) n.dataset.src = it.src.join(','); });
+  const lines = S.transcript.map(u => '<div class="tl" id="L' + u.i + '"><b style="color:color-mix(in srgb,' + spk(u.speaker) + ' 55%,#000)">' + esc(speakerName(u.speaker)) + '</b><time>' + clock(u.t) + '</time><div>' + esc(u.text) + '</div></div>').join('');
+  return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + esc(m.subject) + '</title>'
+    + (fonts ? '' : [...document.querySelectorAll('link[rel="stylesheet"]')].map(l => l.outerHTML).join('')) + '<style>' + (fonts || '') + document.querySelector('style').textContent + PAGE_CSS
+    + '@media print{.boardwrap{zoom:' + Math.min(1, 660 / bw).toFixed(3) + '}}</style></head><body class="page"><main>'      // a printed page is about 660 px wide
+    + '<h1>' + esc(m.subject) + '</h1><p class="meta">' + esc(m.when + ', ' + m.minutes + ' min, ' + m.people.join(', ')) + '</p>' + recapHTML(m, 'page')
+    + (B.w ? '<h3>The board</h3><div class="boardwrap" style="width:' + bw + 'px;height:' + bh + 'px">' + board.outerHTML + '</div><p class="hint">Click anything on the board to see where it was said.</p>' : '')
+    + '<h3>Transcript</h3>' + lines + '<p class="meta foot" style="margin:28px 0 0">Made with Meeting Canvas.</p></main>'
+    + '<script>document.addEventListener("click",function(e){var n=e.target.closest("[data-src]");if(n)location.hash="L"+n.getAttribute("data-src").split(",")[0];});</' + 'script></body></html>';
+}
+function downloadRecapPage() {
+  fontCSS().then(fonts => { download('meeting-recap.html', recapPage(fonts), 'text/html'); $('recapNote').textContent = 'Recap page downloaded. Open it in a browser, or print it to PDF.'; });
+}
+// ===== Save and open a session =====
+function saveSession() {
+  download('meeting-canvas-session.json', JSON.stringify({app:'meeting-canvas', version:2, saved:new Date().toISOString(), started:S.started, duration:dur(),
+    names:S.names, recap:S.recap, transcript:S.transcript, history:S.history}), 'application/json');
+}
+function openSession(file) {
+  if (isRecording) return;
+  file.text().then(txt => {
+    const d = JSON.parse(txt);
+    if (!d || d.app !== 'meeting-canvas' || !Array.isArray(d.history) || !Array.isArray(d.transcript)) throw new Error('That file is not a Meeting Canvas session.');
+    resetSession('review');
+    S.names = d.names || {}; S.recap = d.recap || null; S.started = d.started || Date.parse(d.saved) || Date.now();
+    d.transcript.forEach(u => addUtterance(u));
+    S.history = d.history;
+    // Files saved before the record existed carry plain notes. Show those as record entries.
+    (d.notes || []).forEach((n, k) => { const e = {id:'n' + k, kind:KIND[n.type] ? n.type : 'number', text:n.text, owner:'', due:'', note:'', status:'open', src:[], speakers:[]}, at = n.h || 0;
+      S.history.forEach((hh, idx) => { if (idx < at) return; (hh.lids = hh.lids || []).push(e.id); if (idx === at) (hh.lchanged = hh.lchanged || {})[e.id] = e; }); });
+    S.lastT = Math.max(d.duration || 0, S.lastT);
+    goLive(); refreshButtons(); setStatus('Opened ' + file.name, false);
+  }).catch(e => setStatus('Could not open that file: ' + e.message, false));
+}
+
+// ===== Listen: the recap spoken while the board builds itself again =====
+// The recap is cut into short pieces, each with the transcript lines it rests on. The board starts empty and every
+// piece brings in the items it is about, in place, so the picture grows as the voice goes. The items a piece
+// cites are lit, the camera frames what is on the board so far, and the piece is on screen as a caption.
+// The voice is ElevenLabs when a key is in use (the server sends the time each piece starts). Otherwise it is this
+// browser's own voice, and with no voice at all the captions simply move on at reading speed.
+const N = {on:false, segs:[], i:-1, mode:'', audio:null, marks:null, paused:false, timer:0, raf:0, run:0, cache:null, box:null};
+const hasVoice = () => 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+const SPEAK_CPS = 13;                // characters spoken per second. Most voices are a little faster, so estimates run long
+function narrDelay(say) { return Math.max(1600, say.length * 58); }       // how long a caption stays when nothing is speaking
+
+// The spoken recap stays short: about a quarter of the meeting, never more than three minutes for a meeting of
+// up to half an hour, growing to five minutes at most for an hour or longer. The answer is in seconds.
+function narrationBudget() { const D = dur(); return Math.max(60, Math.min(D * 0.25 + 30, D <= 1800 ? 180 : Math.min(300, 180 + (D - 1800) / 15))); }
+function narrationScript(m, budget) {        // what is said, in order, each piece with its sources
+  const end = s => /[.!?]$/.test(s) ? s : s + '.', cost = say => say.length / SPEAK_CPS;
+  const piece = (kind, e, say) => ({kind, say:end(say), src:e.src || [], entry:e.id});
+  const lead = [{say:'Meeting recap. ' + end(m.subject), src:[]}].concat(m.summary.map(s => ({say:end(s.text), src:s.src || []})));
+  const said = new Set(m.summary.flatMap(s => s.src || [])), fresh = e => !(e.src || []).length || !e.src.every(l => said.has(l));     // not already in the summary
+  const actions = m.actions.map(e => piece('action', e, (ownerLabel(e.owner) || 'No owner yet') + ': ' + e.text + (e.due ? ', by ' + e.due : '')));
+  const questions = m.questions.map(e => piece('question', e, 'Still open: ' + e.text));
+  const decisions = m.decisions.filter(fresh).map(e => piece('decision', e, 'Decided: ' + e.text)), risks = m.risks.filter(fresh).map(e => piece('risk', e, 'Risk: ' + e.text));
+  // What gets in first when time is short: who does what, what is still open, then the decisions and risks the
+  // summary did not mention. With no summary the decisions lead.
+  const wanted = m.summary.length ? actions.concat(questions, decisions, risks) : decisions.concat(actions, questions, risks);
+  let used = lead.reduce((n, g) => n + cost(g.say), 0), full = false; const kept = [], left = {};
+  for (const g of wanted) { if (!full && used + cost(g.say) <= budget) { kept.push(g); used += cost(g.say); } else { full = true; left[g.kind] = (left[g.kind] || 0) + 1; } }
+  const names = {action:['action', 'actions'], question:['open question', 'open questions'], decision:['decision', 'decisions'], risk:['risk', 'risks']};
+  const build = () => {              // spoken in the order of the written recap: decisions, actions, risks, open questions
+    const of = k => kept.filter(g => g.kind === k), acts = of('action').map((g, k) => k ? g : Object.assign({}, g, {say:'Actions. ' + g.say}));
+    const out = lead.concat(of('decision'), acts, of('risk'), of('question'));
+    const more = Object.keys(left).map(k => left[k] + (of(k).length ? ' more ' : ' ') + names[k][left[k] === 1 ? 0 : 1]);    // what did not fit is counted, not dropped silently
+    if (more.length) out.push({say:'Also in the record: ' + (more.length > 1 ? more.slice(0, -1).join(', ') + ' and ' : '') + more[more.length - 1] + '.', src:[]});
+    out.seconds = Math.round(out.reduce((n, g) => n + cost(g.say), 0));
+    return out;
+  };
+  let segs = build();
+  while (segs.seconds > budget && kept.length) { const g = kept.pop(); left[g.kind] = (left[g.kind] || 0) + 1; segs = build(); }     // the closing line needs room too
+  return segs;
+}
+// Which board items come in with each piece (show), and which ones it cites directly (ids, the ones that get lit).
+function planNarration(segs) {
+  const items = snapAt(S.history.length - 1).items, byId = new Map(items.map(it => [it.id, it])), taken = new Set();
+  for (const g of segs) {                           // an item arrives with the first piece that cites one of its lines
+    const lines = new Set(g.src);
+    g.ids = items.filter(it => (it.src || []).some(l => lines.has(l))).map(it => it.id);
+    g.show = g.ids.filter(id => !taken.has(id)); g.show.forEach(id => taken.add(id));
+  }
+  const gap = (it, src) => Math.min(...((it.src || []).length ? it.src : [0]).map(a => Math.min(...src.map(b => Math.abs(a - b)))));
+  for (const it of items) if (!taken.has(it.id)) {  // cited by nothing: it arrives with the piece nearest to it in the conversation
+    let best = segs.length - 1, d = Infinity; segs.forEach((g, k) => { if (g.src.length && gap(it, g.src) < d) { d = gap(it, g.src); best = k; } });
+    segs[best].show.push(it.id); taken.add(it.id);
+  }
+  segs.forEach((g, k) => { for (const id of g.show.slice()) {     // a step or a chip needs its group on the board first
+    const p = byId.get(id).parent, at = p && byId.has(p) ? segs.findIndex(x => x.show.includes(p)) : -1;
+    if (at > k) { segs[at].show.splice(segs[at].show.indexOf(p), 1); g.show.push(p); } } });
+  return segs;
+}
+
+// ----- What the screen shows for one piece -----
+function reveal(i) {                 // hide what the voice has not reached yet, and frame what it has
+  const seen = new Set(), zones = new Set(); for (let k = 0; k <= i; k++) for (const id of N.segs[k].show) seen.add(id);
+  for (const [id, r] of B.els) { r.el.classList.toggle('nhide', !seen.has(id)); if (seen.has(id)) zones.add(r.el.closest('.zone')); }
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const [id, ze] of B.zones) { const on = zones.has(ze), p = B.pos.get(id); ze.classList.toggle('nhide', !on);
+    if (on && p) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + ZW); y1 = Math.max(y1, p.y + p.h); } }
+  const there = id => seen.has(id) || zones.has(B.zones.get(id));
+  document.querySelectorAll('#links g[data-from]').forEach(g => g.classList.toggle('nhide', !(there(g.dataset.from) && there(g.dataset.to))));
+  N.box = x1 > x0 ? {x:x0, y:y0, w:x1 - x0, h:y1 - y0} : null;
+  if (view.auto) fitView(true);
+}
+function narrate(i) {
+  const g = N.segs[i]; if (!g) return; N.i = i; S.pinned = true;
+  B.sel = null; document.querySelectorAll('.sel,.lit,.src').forEach(n => n.classList.remove('sel', 'lit', 'src'));
+  reveal(i);
+  const cited = new Set(g.ids);     // one ring round a group is enough when the piece is about the group and what is in it
+  for (const id of g.ids) { const r = B.els.get(id), it = B.items.get(id); if (r && !(it && cited.has(it.parent))) r.el.classList.add('lit'); }
+  const lines = new Set(g.src); let line = null, entry = null;
+  for (const l of g.src) { const n = $('transcriptScroll').querySelector('.t-entry[data-i="' + l + '"]'); if (n) { n.classList.add('src'); line = line || n; } }
+  if (line) line.scrollIntoView({block:'center', behavior:'smooth'});
+  for (const e of liveEntries(snapAt(S.shown).ledger)) if (g.entry ? e.id === g.entry : (e.src || []).some(l => lines.has(l))) {
+    const x = $('recordList').querySelector('[data-entry="' + e.id + '"]'); if (x) { x.classList.add('lit'); entry = entry || x; } }
+  if (entry) entry.scrollIntoView({block:'center', behavior:'smooth'});
+  $('narrCaption').textContent = g.say;
+  [...$('narrTicks').children].forEach((b, k) => { b.className = k < i ? 'done' : k === i ? 'now' : ''; });
+}
+function narrLabels() {
+  $('narrPause').textContent = N.paused ? 'Resume' : 'Pause';
+  $('narrVoice').textContent = N.mode === 'audio' ? 'ElevenLabs voice' : N.mode === 'voice' ? 'Browser voice' : 'Captions only';
+}
+
+// ----- Starting, pausing, jumping, stopping -----
+function listenRecap() {
+  if (!S.history.length) return;
+  const segs = planNarration(narrationScript(R.model, narrationBudget())), key = segs.map(g => g.say).join(' ');
+  const play = (mode, extra) => { closeRecap(); runNarration(Object.assign({segs, mode}, extra)); };
+  const own = () => play(hasVoice() ? 'voice' : 'timed');
+  if (!(S.server && S.fromServer && S.tts && S.sid)) return own();
+  if (N.cache && N.cache.key === key) return play('audio', N.cache);        // already read once: no second charge
+  const btn = $('btnListen'); btn.disabled = true; $('recapNote').textContent = 'Asking ElevenLabs to read it...';
+  fetch('/narration', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({sid:S.sid, segments:segs.map(g => g.say)})})
+    .then(r => r.json().then(d => { if (!r.ok || d.error) throw new Error(d.error || 'The server answered ' + r.status); return d; }))
+    .then(d => { const bin = atob(d.audio), bytes = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+      if (N.cache) URL.revokeObjectURL(N.cache.url);
+      N.cache = {key, url:URL.createObjectURL(new Blob([bytes], {type:'audio/mpeg'})), times:d.marks, count:d.segments || segs.length};
+      $('recapNote').textContent = ''; play('audio', N.cache); })
+    .catch(e => { own(); setStatus('ElevenLabs could not read the recap (' + e.message + '). This is the browser\'s own voice instead.', false); })
+    .then(() => { btn.disabled = false; });
+}
+function runNarration(o) {
+  goLive(); setAuto(true);          // the whole board, as it ended; everything on it is then hidden until its piece comes
+  Object.assign(N, {on:true, segs:o.count ? o.segs.slice(0, o.count) : o.segs, mode:o.mode, i:-1, paused:false, marks:null, audio:null});
+  document.body.classList.add('narrating'); $('narr').hidden = false;
+  $('narrTicks').innerHTML = N.segs.map((g, k) => '<button data-seg="' + k + '" title="' + escAttr(g.say) + '"></button>').join('');
+  $('narrSave').hidden = o.mode !== 'audio'; if (o.mode === 'audio') $('narrSave').href = o.url;
+  narrLabels(); setStatus('Reading the recap', true);
+  if (o.mode !== 'audio') return sayPiece(0);
+  const a = N.audio = new Audio(o.url), given = Array.isArray(o.times) && o.times.length >= N.segs.length && o.times.every(t => typeof t === 'number');
+  if (given) N.marks = o.times.slice(0, N.segs.length);
+  // No times from ElevenLabs: once the length of the audio is known, give each piece a share of it by its length.
+  a.addEventListener('loadedmetadata', () => { if (!given && isFinite(a.duration)) { let n = 0; const at = N.segs.map(g => { const s = n; n += g.say.length + 1; return s; }); N.marks = at.map(s => a.duration * s / n); } });
+  a.addEventListener('timeupdate', syncAudio); a.addEventListener('ended', () => { if (N.audio === a) finishNarration(); });
+  a.addEventListener('error', () => { if (N.audio !== a) return; N.audio = null; N.mode = hasVoice() ? 'voice' : 'timed'; narrLabels(); $('narrSave').hidden = true; sayPiece(Math.max(0, N.i)); });
+  narrate(0); a.play().catch(() => { N.paused = true; narrLabels(); });      // a browser that will not start sound by itself waits for Resume
+  const loop = () => { if (N.audio !== a) return; syncAudio(); N.raf = requestAnimationFrame(loop); }; N.raf = requestAnimationFrame(loop);
+}
+function syncAudio() {               // which piece is being spoken right now
+  const m = N.marks; if (!N.on || !N.audio || !m) return;
+  const t = N.audio.currentTime + 0.06; let i = 0; while (i + 1 < m.length && m[i + 1] <= t) i++;
+  if (i !== N.i) narrate(i);
+}
+function sayPiece(i) {               // the browser's voice, or no voice: one piece at a time
+  if (!N.on) return; if (i >= N.segs.length) return finishNarration();
+  narrate(i); clearTimeout(N.timer);
+  const say = N.segs[i].say, after = ms => { const run = ++N.run; N.timer = setTimeout(() => { if (N.on && !N.paused && N.run === run) sayPiece(i + 1); }, ms); };
+  if (N.mode !== 'voice') return after(narrDelay(say));
+  const run = ++N.run, u = N.utter = new SpeechSynthesisUtterance(say), silent = () => { N.mode = 'timed'; narrLabels(); after(narrDelay(say)); };
+  const voices = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)), v = voices.find(v => /natural/i.test(v.name)) || voices.find(v => /google us/i.test(v.name)) || voices.find(v => v.default) || voices[0];
+  if (v) u.voice = v; let started = false;
+  u.onstart = () => { started = true; };
+  u.onend = () => { if (N.on && !N.paused && N.run === run) sayPiece(i + 1); };
+  u.onerror = e => { if (N.run === run && e.error !== 'canceled' && e.error !== 'interrupted') silent(); };
+  const speak = () => { if (!N.on || N.run !== run) return; speechSynthesis.speak(u);
+    // Some browsers have no voice installed, say nothing and never report it. After a moment, carry on with captions.
+    N.timer = setTimeout(() => { if (!started && N.on && N.run === run) { speechSynthesis.cancel(); silent(); } }, 2500); };
+  // A sentence spoken in the same breath as a cancel can get lost, so after cutting one off wait a moment.
+  if (speechSynthesis.speaking || speechSynthesis.pending) { speechSynthesis.cancel(); N.timer = setTimeout(speak, 90); } else speak();
+}
+function toggleNarration() {
+  if (!N.on) return; N.paused = !N.paused; narrLabels();
+  if (N.audio) return void (N.paused ? N.audio.pause() : N.audio.play().catch(() => { N.paused = true; narrLabels(); }));
+  if (N.paused) { N.run++; clearTimeout(N.timer); if (hasVoice()) speechSynthesis.cancel(); } else sayPiece(N.i);      // resuming starts the sentence again
+}
+function jumpNarration(i) {
+  if (!N.on || !N.segs[i]) return;
+  if (N.audio) { if (N.marks) { N.audio.currentTime = N.marks[i] + 0.01; narrate(i); } return; }
+  N.paused = false; narrLabels(); sayPiece(i);
+}
+function finishNarration() { stopNarration(); setStatus('That was the recap. Listen again from Recap.', false); }
+function stopNarration(quiet) {      // quiet: leave the board where it is, because something else is about to move it
+  if (!N.on) return; N.on = false; N.run++; clearTimeout(N.timer); cancelAnimationFrame(N.raf);
+  if (N.audio) { N.audio.pause(); N.audio = null; }
+  if (hasVoice()) speechSynthesis.cancel();
+  $('narr').hidden = true; document.body.classList.remove('narrating'); clearSelection(); N.box = null;
+  document.querySelectorAll('.nhide').forEach(n => n.classList.remove('nhide'));
+  if (S.mode !== 'live' && S.mode !== 'demo') setStatus('Ready', false);
+  if (!quiet) goLive(); else if (view.auto) fitView(true);
+}
+
+// ===== Demo: a scripted meeting that needs no server and no keys =====
+// {t, s, say} is a line of transcript. {t, agent, lens, src, draw} is one agent finishing one job on the lines in src:
+//   the board agent   z zones [id, name, color], i items [id, label, visual, zone, detail, parent, type, order, lines], m changes [id, field, value], tp topics [name, weight]
+//                     (lines: the lines an item came from, when that is not all of src)
+//   the links agent   c connectors [from, to, label, style]
+//   the record agent  l new entries [id, kind, text, owner, due, lines], u changes [id, {fields}, lines], names {speaker: name}
+// The board and record agents start on the same lines at the same moment. The links agent follows the board agent.
+const DEMO = [
+  {t:1, s:0, say:'The West region is going to run out of cordless drill kits before Black Friday.'},
+  {t:7, s:1, say:'Dallas is down to nine days of supply, and Chicago is sitting on forty percent excess.'},
+  {t:10.5, agent:1, lens:'record', src:[0, 1], draw:{l:[['r1', 'risk', 'West region runs out of cordless drill kits before Black Friday', '', '', [0]],
+    ['n2', 'number', 'Dallas has nine days of supply', '', '', [1]], ['n3', 'number', 'Chicago is holding 40% excess stock', '', '', [1]]]}},
+  {t:11.5, agent:0, lens:'board', src:[0, 1], draw:{z:[['stand', 'Where we stand', 'red']],
+    i:[['inv', 'Inventory position', 'chart', 'stand', 'Stock is in the wrong place, not short overall', '', 'group', 0, [1]],
+       ['dal', 'Dallas DC', 'warehouse', 'stand', 'Nine days of supply left', 'inv', '', 0, [1]], ['chi', 'Chicago DC', 'warehouse', 'stand', '40% excess stock', 'inv', '', 0, [1]],
+       ['bf', 'Black Friday demand', 'calendar', 'stand', 'The West region peaks that week', '', '', 0, [0]]],
+    tp:[['Stock imbalance', .9]]}},
+  {t:14, s:0, say:'So we have two levers. Move stock out of Chicago, or pull the Monterrey production run forward.'},
+  {t:21, s:2, say:'Moving stock is faster. Count it, book the trucks, ship, and it is on the dock in four days.'},
+  {t:24.5, agent:1, lens:'record', src:[2, 3], draw:{l:[['n4', 'number', 'Moving stock takes four days, dock to dock', '', '', [3]]]}},
+  {t:26, agent:0, lens:'board', src:[2, 3], draw:{z:[['move', 'Lever 1: Move stock', 'blue']],
+    i:[['xfer', 'Chicago to Dallas transfer', 'truck', 'move', 'Fastest option: four days dock to dock', '', 'group'],
+       ['s1', 'Cycle count Chicago', 'checkmark', 'move', 'Confirm the excess is really there', 'xfer', 'step', 1, [3]],
+       ['s2', 'Book two truckloads', 'truck', 'move', 'Needs a carrier with capacity that week', 'xfer', 'step', 2, [3]],
+       ['s3', 'Ship and receive in Dallas', 'package', 'move', 'On the dock in four days', 'xfer', 'step', 3, [3]]],
+    tp:[['Stock imbalance', .85], ['Transfer plan', .7]]}},
+  {t:27.5, agent:2, lens:'links', src:[2, 3], draw:{c:[['chi', 'xfer', 'feeds']]}},
+  {t:29, s:1, say:'Pulling Monterrey forward means overtime, about eighteen thousand dollars, and it still lands a week later.'},
+  {t:36, s:0, say:'Then that is the backup. We move stock first.'},
+  {t:39.5, agent:1, lens:'record', src:[4, 5], draw:{l:[['d5', 'decision', 'Move stock first. Pulling production forward is the backup.', '', '', [5]],
+    ['n6', 'number', 'Overtime at Monterrey would cost about $18,000', '', '', [4]]]}},
+  {t:40.5, agent:0, lens:'board', src:[4, 5], draw:{z:[['pull', 'Lever 2: Pull production forward', 'purple']],
+    i:[['mty', 'Monterrey plant', 'factory', 'pull', 'The run could move up one week', '', '', 0, [2, 4]], ['ot', 'Overtime cost', 'money', 'pull', 'About $18,000', '', '', 0, [4]],
+       ['late', 'Lands a week later', 'clock', 'pull', 'Slower than moving stock', '', '', 0, [4]]],
+    tp:[['Transfer plan', .8], ['Production backup', .6], ['Stock imbalance', .5]]}},
+  {t:43, s:2, say:'The risk is carrier capacity. Someone still has to confirm trucks for that week.'},
+  {t:49, s:1, say:'And if the Chicago count comes in short, the whole plan slips. When was that stock last counted?'},
+  {t:52.5, agent:1, lens:'record', src:[6, 7], draw:{l:[['r7', 'risk', 'No carrier capacity is confirmed for the transfer week', '', '', [6]],
+    ['a8', 'action', 'Confirm trucks for the transfer week', '', '', [6]], ['r9', 'risk', 'A short count in Chicago would delay the whole plan', '', '', [7]],
+    ['q10', 'question', 'When was the Chicago stock last counted?', '', '', [7]]]}},
+  {t:53.5, agent:0, lens:'board', src:[6, 7], draw:{z:[['risk', 'Risks', 'amber']],
+    i:[['cap', 'Carrier capacity', 'warning', 'risk', 'No trucks confirmed for that week', '', '', 0, [6]], ['cnt', 'Count accuracy', 'question', 'risk', 'A short count in Chicago delays everything', '', '', 0, [7]]],
+    tp:[['Carrier risk', .9], ['Transfer plan', .7], ['Production backup', .4]]}},
+  {t:55, agent:2, lens:'links', src:[6, 7], draw:{c:[['cap', 's2', 'blocks', 'dashed']]}},
+  {t:56, s:0, say:'Sarah, can you own the carrier call?'},
+  {t:59, s:3, say:'Yes. I will have an answer by Friday.'},
+  {t:62, s:2, say:'I will get the cycle count started tomorrow morning.'},
+  // The last two lines arrive while two agents are still busy with the two before, so a fourth agent wakes up.
+  {t:65, s:0, say:'Good. If the trucks fall through, we trigger Monterrey on Monday.'},
+  {t:66.5, agent:1, lens:'record', src:[8, 9], draw:{names:{3:'Sarah'}, u:[['a8', {owner:'Sarah', due:'Friday'}, [8, 9]]]}},
+  {t:67.5, agent:0, lens:'board', src:[8, 9], draw:{z:[['own', 'Who does what', 'green']], i:[['a1', 'Confirm carrier capacity', 'phone', 'own', 'Sarah, by Friday']]}},
+  {t:69, agent:1, lens:'links', src:[8, 9], draw:{c:[['a1', 'cap', 'resolves']]}},
+  {t:70, agent:3, lens:'record', src:[10, 11], draw:{l:[['a11', 'action', 'Start the cycle count in Chicago', 'Speaker 3', 'tomorrow morning', [10]],
+    ['a12', 'action', 'Trigger the Monterrey run if the trucks fall through', '', 'Monday', [11]]]}},
+  {t:71, agent:2, lens:'board', src:[10, 11], draw:{i:[['a2', 'Start the cycle count', 'calendar', 'own', 'Tomorrow morning', '', '', 0, [10]], ['go', 'Go or no-go on Monday', 'flag', 'pull', 'Triggered only if the trucks fall through', '', '', 0, [11]]],
+    m:[['s1', 'detail', 'Starts tomorrow morning']], tp:[['Carrier risk', .8], ['Owners and dates', .7], ['Production backup', .5]]}},
+  {t:74}
+];
+// What the server would write for this meeting: a subject line, the bottom line with its sources, and a chat version.
+const DEMO_RECAP = {subject:'Drill kits: move Chicago stock to Dallas first',
+  summary:[{text:'Dallas has nine days of drill kit supply left while Chicago holds 40% excess.', src:[1]},
+    {text:'Stock moves from Chicago to Dallas first, which takes four days.', src:[3, 5]},
+    {text:'Pulling the Monterrey run forward is the backup, at about $18,000 in overtime and a week slower.', src:[4, 5]},
+    {text:'The transfer depends on trucks that are not confirmed yet: Sarah will have an answer by Friday, and if they fall through, Monterrey is triggered on Monday.', src:[6, 9, 11]}],
+  chat:'Drill kits: we move Chicago excess to Dallas first (four days). Monterrey overtime, about $18K, is the backup. Sarah confirms trucks by Friday. If they fall through we trigger Monterrey on Monday, and nobody owns that call yet.'};
+
+function playDemo() {
+  if (isRecording) return;
+  resetSession('demo'); const run = S.demoRun, speed = 2.3;
+  setStatus('Playing the demo', true);
+  const st = {zones:[], items:[], connectors:[], topics:[], ledger:[], names:{}};
+  const agents = [0, 1, 2, 3, 4, 5].map(id => ({id, status:id < 3 ? 'idle' : 'offline', specialization:'ready', task:'', calls:0, last_latency_ms:0}));
+  const who = src => [...new Set(src.map(n => S.transcript[n].speaker))].sort();
+  let i = 0, tokens = 0, calls = 0;
+  const status = () => { const on = agents.filter(a => a.status !== 'offline');
+    handle({type:'agent_status', agents, lenses:{}, metrics:{online:on.length, available:on.filter(a => a.status === 'idle').length, total_cost_usd:tokens * 1.5e-6, avg_latency_ms:calls ? 1480 : 0, total_tokens:tokens, total_extractions:calls}}); };
+  const busy = ev => { const a = agents[ev.agent]; a.status = 'working'; a.specialization = ev.lens; a.task = ev.src.length + (ev.src.length === 1 ? ' line' : ' lines'); };
+  const next = () => {
+    if (S.demoRun !== run || S.mode !== 'demo') return;
+    const ev = DEMO[i++];
+    if (ev.say) {
+      const n = S.transcript.length; handle({type:'transcript', i:n, t:ev.t, speaker:ev.s, text:ev.say});
+      for (const e of DEMO) if (e.draw && e.lens !== 'links' && e.src[e.src.length - 1] === n) busy(e);
+      status();
+    } else if (ev.draw) {
+      const d = ev.draw;
+      for (const z of d.z || []) st.zones.push({id:z[0], name:z[1], color:z[2]});
+      for (const it of d.i || []) st.items.push({id:it[0], label:it[1], visual:it[2], zone:it[3], detail:it[4] || '', parent:it[5] || '', item_type:it[6] || 'item', order:it[7] || 0, src:(it[8] || ev.src).slice(), speakers:who(it[8] || ev.src), t:ev.t});
+      for (const c of d.c || []) st.connectors.push({from:c[0], to:c[1], label:c[2] || '', style:c[3] || 'solid'});
+      for (const m of d.m || []) { const it = st.items.find(x => x.id === m[0]); if (it) it[m[1]] = m[2]; }
+      for (const e of d.l || []) st.ledger.push({id:e[0], kind:e[1], text:e[2], owner:e[3] || '', due:e[4] || '', note:'', status:'open', src:e[5], speakers:who(e[5]), t:S.transcript[e[5][0]].t});
+      for (const u of d.u || []) { const e = st.ledger.find(x => x.id === u[0]); if (e) { Object.assign(e, u[1]); e.src = [...new Set(e.src.concat(u[2] || []))].sort((a, b) => a - b); } }
+      if (d.names) Object.assign(st.names, d.names);
+      if (d.tp) st.topics = d.tp.map(t => ({name:t[0], relevance:t[1]}));
+      const a = agents[ev.agent]; a.status = 'idle'; a.task = ''; a.calls++; a.last_latency_ms = 1250 + ev.agent * 170; calls++; tokens += 1900 + st.items.length * 60 + st.ledger.length * 40;
+      if (ev.lens === 'board') { const nx = DEMO.find((e, j) => j >= i && e.lens === 'links' && e.src.join() === ev.src.join()); if (nx) busy(nx); }
+      handle(Object.assign({type:'canvas_update', t:ev.t, n:S.transcript.length}, JSON.parse(JSON.stringify(st)))); status();
     }
-  });
+    if (i >= DEMO.length) {
+      agents[3].status = 'offline'; status();       // the extra agent goes back to sleep once it is quiet
+      S.lastT = ev.t; S.mode = 'review'; S.recap = DEMO_RECAP;
+      setStatus('Demo finished. Press Recap, then Listen.', false); drawTimeline(); refreshButtons(); return;
+    }
+    S.demoTimer = setTimeout(next, (DEMO[i].t - ev.t) * 1000 / speed);
+  };
+  status(); S.demoTimer = setTimeout(next, 500);
 }
 
-// ===== RIGHT PANEL =====
-var topicColors=['#d4a574','#5b9bd5','#6ec87a','#e8c44a','#a78bda','#5bbfbf'];
-function updateTopics(t){if(!t||!t.length)return;var c=document.getElementById('topicList');c.innerHTML='';t.forEach(function(t,i){var col=topicColors[i%topicColors.length];var p=Math.round((t.relevance||0)*100);c.innerHTML+='<div class="topic-item"><span class="topic-name">'+esc(t.name)+'</span><div class="topic-bar-track"><div class="topic-bar-fill" style="width:'+p+'%;background:'+col+'"></div></div><span class="topic-score">'+p+'%</span></div>';});}
-var allNotes=[];
-function updateNotes(n){if(!n||!n.length)return;var c=document.getElementById('noteList');if(!allNotes.length)c.innerHTML='';n.forEach(function(n){if(allNotes.some(function(e){return e.text===n.text;}))return;allNotes.push(n);var t=n.type||'fact';var labels={decision:'Decision',fact:'Fact',action:'Action Item',number:'Data Point',question:'Open Question'};var el=document.createElement('div');el.className='note-item '+t;el.innerHTML='<div class="note-type">'+(labels[t]||t)+'</div>'+esc(n.text);c.prepend(el);});while(c.children.length>20)c.removeChild(c.lastChild);}
-function updateAmbiguities(a){if(!a||!a.length)return;var s=document.getElementById('ambiguitySection'),c=document.getElementById('ambList');s.style.display='block';c.innerHTML='';a.forEach(function(a){c.innerHTML+='<div class="amb-item">&#9888; '+esc(a.description)+(a.suggestion?'<div class="amb-question">'+esc(a.suggestion)+'</div>':'')+'</div>';});}
-function esc(s){if(!s)return '';var d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+// ===== Shared bits =====
+const ZONE_HUES = {amber:'#c9780f', blue:'#1f6feb', green:'#1e9e62', purple:'#7c4ddb', red:'#d6453d', cyan:'#0f9aa8', pink:'#d8478f', teal:'#128a78'};
+const SPEAKER_HUES = ['#eaa85a', '#7fb2ff', '#6fd3a0', '#c3a6ff', '#ff9a86', '#f0d264', '#6cd0d8'];
+const SPEC_HUES = {board:'#eaa85a', record:'#7fb2ff', links:'#c3a6ff', 'all-round':'#f0d264', ready:'#c4baaa'};   // the job an agent is doing
+const NS = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const esc = s => { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const clock = t => { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+const spk = s => SPEAKER_HUES[(s || 0) % SPEAKER_HUES.length];
+const speakerName = s => S.names[s] || 'Speaker ' + ((s || 0) + 1);
+function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
+function flash(el, cls, ms) {
+  el.classList.add(cls); el._t = el._t || {}; clearTimeout(el._t[cls]);
+  el._t[cls] = setTimeout(() => el.classList.remove(cls), ms);
+}
+function setStatus(t, live) { $('statusText').textContent = $('statusText').title = t; $('statusDot').className = 'status-dot' + (live ? ' live' : ''); }
 
-// ===== SUMMARY =====
-var summaryMarkdown='';
-function requestSummary(){document.getElementById('summaryModal').className='modal-overlay open';document.getElementById('summaryBody').innerHTML='<div class="modal-loading"><div class="spinner"></div><br>Generating...</div>';summaryMarkdown='';fetch('/summary',{method:'POST'}).then(function(r){if(!r.ok)throw new Error('Server '+r.status);return r.json();}).then(function(d){if(d.error)document.getElementById('summaryBody').innerHTML='<p style="color:var(--red)">'+esc(d.error)+'</p>';else if(d.markdown){summaryMarkdown=d.markdown;document.getElementById('summaryBody').innerHTML=markdownToHTML(d.markdown);}}).catch(function(e){document.getElementById('summaryBody').innerHTML='<p style="color:var(--red)">'+esc(e.message)+'</p>';});}
-function closeSummary(){document.getElementById('summaryModal').className='modal-overlay';}
-function copySummary(){if(summaryMarkdown)navigator.clipboard.writeText(summaryMarkdown);}
-function exportDiagram(){var a=document.createElement('a');a.href='/export/drawio';a.download='meeting-canvas-export.drawio';document.body.appendChild(a);a.click();document.body.removeChild(a);}
-function markdownToHTML(md){var lines=md.split('\n'),html='',inList=false;for(var i=0;i<lines.length;i++){var l=lines[i];if(l.indexOf('## ')===0){if(inList){html+='</ul>';inList=false;}html+='<h2>'+fmt(l.slice(3))+'</h2>';}else if(l.indexOf('# ')===0){if(inList){html+='</ul>';inList=false;}html+='<h1>'+fmt(l.slice(2))+'</h1>';}else if(/^\s*[-*]\s+/.test(l)){if(!inList){html+='<ul>';inList=true;}html+='<li>'+fmt(l.replace(/^\s*[-*]\s+/,''))+'</li>';}else if(l.trim()===''){if(inList){html+='</ul>';inList=false;}}else{if(inList){html+='</ul>';inList=false;}html+='<p>'+fmt(l)+'</p>';}}if(inList)html+='</ul>';return html;}
-function fmt(t){return t.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>');}
+// ===== Session state =====
+// mode: idle (nothing yet), live (recording), demo (scripted meeting playing), review (finished or opened session)
+// names: speaker number -> name. mine: the names typed on this screen. sid: the server's id for this recording.
+const S = {mode:'idle', transcript:[], history:[], pool:new Map(), lpool:new Map(), names:{}, mine:{}, seen:new Map(), checks:[], following:true, cur:0, shown:-1,
+  t0:0, lastT:0, playing:false, server:false, sid:'', tts:false, recap:null, recapAt:0, started:0, pinned:false};
+const nowT = () => S.mode === 'live' ? (Date.now() - S.t0) / 1000 : S.lastT;
+const dur = () => Math.max(S.lastT, S.mode === 'live' ? nowT() : 0, 0.001);
 
-// ===== AUDIO + WS =====
-var ws=null,mediaStream=null,audioContext=null,processor=null,isRecording=false,uttCount=0;
-var speakerColors=['#d4a574','#5b9bd5','#6ec87a','#a78bda','#e07a5f','#e8c44a','#5bbfbf'];
-var userKeys={deepgram:'',anthropic:''};
-var serverHasKeys=false;
-
-function setStatus(t,live){document.getElementById('statusText').textContent=t;document.getElementById('statusDot').className='status-dot'+(live?' live':'');}
-function addTranscript(speaker,text){var s=document.getElementById('transcriptScroll');if(!uttCount)s.innerHTML='';var c=speakerColors[speaker%speakerColors.length];var el=document.createElement('div');el.className='t-entry';el.innerHTML='<div class="t-speaker" style="color:'+c+'">Speaker '+(speaker+1)+'</div><div class="t-text">'+esc(text)+'</div>';s.appendChild(el);s.scrollTop=s.scrollHeight;uttCount++;document.getElementById('utteranceCount').textContent=uttCount;}
-function toggleRecording(){if(isRecording)stopRecording();else startRecording();}
-
-function saveSetupKeys(){
-  var dg=document.getElementById('setupDgKey').value.trim();
-  var ant=document.getElementById('setupAnthropicKey').value.trim();
-  if(!dg||!ant){document.getElementById('setupError').style.display='block';document.getElementById('setupError').textContent='Both keys are required.';return;}
-  userKeys.deepgram=dg;userKeys.anthropic=ant;
-  document.getElementById('setupModal').className='modal-overlay';
-  setStatus('Keys saved — ready to record',false);
-  document.getElementById('btnRecord').disabled=false;
+function resetSession(mode) {
+  stopNarration(true); if (N.cache) { URL.revokeObjectURL(N.cache.url); N.cache = null; }
+  stopReplay(); clearTimeout(S.demoTimer); S.demoRun = (S.demoRun || 0) + 1;
+  // fromServer: only a meeting this page recorded is one the server can write a summary for or export
+  Object.assign(S, {mode, transcript:[], history:[], pool:new Map(), lpool:new Map(), names:{}, mine:{}, seen:new Map(), following:true, cur:0, shown:-1,
+    t0:Date.now(), started:Date.now(), lastT:0, fromServer:mode === 'live', sid:'', tts:false, recap:null, recapAt:0, pinned:false});
+  for (const z of B.zones.values()) z.remove();
+  for (const g of B.links.values()) g.remove();
+  Object.assign(B, {els:new Map(), zones:new Map(), links:new Map(), cols:[], pos:new Map(), items:new Map(), w:0, h:0, sel:null});
+  $('transcriptScroll').querySelectorAll('.t-entry').forEach(n => n.remove());
+  $('transcriptEmpty').hidden = false; $('interim').textContent = ''; $('utteranceCount').textContent = ''; $('engineLine').hidden = true;
+  setAuto(true); show(-1, false); drawTimeline(); refreshButtons();
 }
 
-function startRecording(){
-  // Check if we have keys (either server-side or user-provided)
-  if(!serverHasKeys&&!userKeys.deepgram){
-    document.getElementById('setupModal').className='modal-overlay open';
-    return;
+// Every board update is kept, so the meeting can be scrubbed and replayed. Item and record bodies are
+// stored once, when they first appear or change; each entry otherwise holds only the lists of ids.
+function record(snap, t, n) {
+  const changed = {}, lchanged = {};
+  for (const it of snap.items || []) { const j = JSON.stringify(it); if (S.pool.get(it.id) !== j) { S.pool.set(it.id, j); changed[it.id] = it; } }
+  for (const e of snap.ledger || []) { const j = JSON.stringify(e); if (S.lpool.get(e.id) !== j) { S.lpool.set(e.id, j); lchanged[e.id] = e; } }
+  S.history.push({t, n, zones:snap.zones || [], connectors:snap.connectors || [], topics:snap.topics || [], ids:(snap.items || []).map(i => i.id), changed,
+    lids:(snap.ledger || []).map(e => e.id), lchanged});
+}
+function snapAt(h) {
+  if (h < 0 || !S.history[h]) return {zones:[], items:[], connectors:[], topics:[], ledger:[]};
+  const body = {}, led = {}; for (let i = 0; i <= h; i++) { Object.assign(body, S.history[i].changed); Object.assign(led, S.history[i].lchanged); }
+  const e = S.history[h];
+  return {zones:e.zones, items:e.ids.map(id => body[id]).filter(Boolean), connectors:e.connectors, topics:e.topics, ledger:(e.lids || []).map(id => led[id]).filter(Boolean)};
+}
+function show(h, animate) {
+  S.shown = h; const snap = snapAt(h);
+  renderBoard(snap, animate); renderSide(snap, h, animate); markTranscript();
+  $('empty').hidden = !(S.mode === 'idle' && !S.history.length);
+  $('waiting').hidden = !((S.mode === 'live' || S.mode === 'demo') && !S.history.length);
+}
+
+// One entry point for everything the server (or the demo) sends.
+function handle(m) {
+  if (m.type === 'transcript') addUtterance(m);
+  else if (m.type === 'interim') { $('interim').textContent = m.text || ''; scrollTranscript(); }
+  else if (m.type === 'canvas_update') {
+    const t = m.t != null ? m.t : nowT(); S.lastT = Math.max(S.lastT, t);
+    if (m.names) { const was = JSON.stringify(S.names); S.names = Object.assign({}, m.names, S.mine); if (JSON.stringify(S.names) !== was) relabelSpeakers(); }
+    record(m, t, m.n != null ? m.n : S.transcript.length);
+    if (S.following) show(S.history.length - 1, true);
+    drawTimeline(); refreshButtons();
   }
-  var btn=document.getElementById('btnRecord');
-  navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}}).then(function(stream){
-    mediaStream=stream;
-    audioContext=new(window.AudioContext||window.webkitAudioContext)();
-    var actualRate=audioContext.sampleRate,targetRate=16000,ratio=targetRate/actualRate;
-    var source=audioContext.createMediaStreamSource(stream);
-    processor=audioContext.createScriptProcessor(4096,1,1);
-    processor.onaudioprocess=function(e){if(ws&&ws.readyState===WebSocket.OPEN){var f32=e.inputBuffer.getChannelData(0);var samples;if(Math.abs(ratio-1)<.01)samples=f32;else{var nl=Math.round(f32.length*ratio);samples=new Float32Array(nl);for(var i=0;i<nl;i++){var si=i/ratio,idx=Math.floor(si),fr=si-idx;samples[i]=idx+1<f32.length?f32[idx]*(1-fr)+f32[idx+1]*fr:f32[idx]||0;}}var i16=new Int16Array(samples.length);for(var i=0;i<samples.length;i++){var s=Math.max(-1,Math.min(1,samples[i]));i16[i]=s<0?s*0x8000:s*0x7FFF;}ws.send(i16.buffer);}};
-    source.connect(processor);processor.connect(audioContext.destination);
-    var proto=location.protocol==='https:'?'wss:':'ws:';
-    ws=new WebSocket(proto+'//'+location.host+'/ws');ws.binaryType='arraybuffer';
-    ws.onopen=function(){
-      // Always send config first — server expects it
-      ws.send(JSON.stringify({action:'configure',deepgram_key:userKeys.deepgram||'',anthropic_key:userKeys.anthropic||''}));
-      setStatus('Listening...',true);btn.textContent='Stop';btn.className='btn recording';document.getElementById('btnExtract').disabled=false;isRecording=true;
+  else if (m.type === 'agent_status') renderAgents(m);
+  else if (m.type === 'session') {            // which recording this is on the server, and what is transcribing it
+    S.sid = m.sid || ''; S.tts = !!m.tts;
+    $('engineLine').textContent = m.stt ? 'Transcribed by ' + m.stt : ''; $('engineLine').hidden = !m.stt; refreshButtons();
+  }
+  else if (m.type === 'speakers_merged') {    // the transcriber worked out that two speaker numbers are one person
+    for (const u of S.transcript) if (u.speaker === m.from) u.speaker = m.to;
+    if (S.mine[m.from] && !S.mine[m.to]) S.mine[m.to] = S.mine[m.from]; delete S.mine[m.from];
+    relabelSpeakers();
+  }
+  else if (m.type === 'status') setStatus(m.message, S.mode === 'live' || S.mode === 'demo');
+}
+function refreshButtons() {
+  const has = S.history.length > 0, onServer = S.server && has && S.fromServer && !!S.sid;
+  $('btnRecap').disabled = !(has || S.transcript.length);
+  $('btnExport').disabled = !onServer; $('btnExport').title = onServer || !has ? 'Download the board as a draw.io file' : 'Only a meeting recorded in this window can be exported';
+  $('btnSave').disabled = !has; $('btnPlay').disabled = !has; $('btnLive').disabled = !has;
+  $('btnDemo').disabled = S.mode === 'live'; $('btnKeys').disabled = !S.server || S.mode === 'live';
+}
+
+// ===== The board =====
+const B = {els:new Map(), zones:new Map(), links:new Map(), cols:[], pos:new Map(), items:new Map(), w:0, h:0, sel:null};
+const view = {x:0, y:0, k:1, auto:true};
+const ZW = 400, GAP = 30, PAD = 40;
+
+function structure(snap) {
+  const blocks = new Map((snap.zones || []).map(z => [z.id, {z, groups:[], tiles:[]}]));
+  const other = {z:{id:'__other', name:'Other', color:''}, groups:[], tiles:[]};
+  const groups = new Map();
+  for (const it of snap.items) if (it.item_type === 'group') { const g = {it, kids:[]}; groups.set(it.id, g); (blocks.get(it.zone) || other).groups.push(g); }
+  for (const it of snap.items) {
+    if (it.item_type === 'group') continue;
+    const g = it.parent && groups.get(it.parent);
+    if (g) g.kids.push(it); else (blocks.get(it.zone) || other).tiles.push(it);
+  }
+  for (const g of groups.values()) g.kids.sort((a, b) => (a.order || 0) - (b.order || 0));
+  return [...blocks.values(), other].filter(b => b.groups.length || b.tiles.length);
+}
+
+// Make `parent` hold exactly the elements in `want`, in order, moving only what is out of place.
+function sync(parent, want) {
+  for (let i = 0; i < want.length; i++) if (parent.children[i] !== want[i]) parent.insertBefore(want[i], parent.children[i] || null);
+  while (parent.children.length > want.length) parent.lastChild.remove();
+}
+
+function itemEl(it, kind, animate, seen, zoneEl, num) {
+  seen.add(it.id);
+  const sig = [kind, it.label, it.visual, num || '', (it.speakers || []).join()].join('|');
+  let r = B.els.get(it.id);
+  if (r && r.kind !== kind) { r.el.remove(); r = null; }
+  const isNew = !r;
+  if (!r) {
+    const el = document.createElement('div'); el.id = 'item-' + it.id; el.dataset.item = it.id; el.className = kind;
+    if (kind === 'group') el.innerHTML = '<div class="ghead"></div><div class="gsteps"></div><div class="gchips"></div>';
+    r = {el, kind, sig:''}; B.els.set(it.id, r);
+  }
+  if (r.sig !== sig) {
+    const who = '<span class="who">' + (it.speakers || []).map(s => '<i style="--sp:' + spk(s) + '"></i>').join('') + '</span>';
+    const lbl = '<span class="lbl">' + esc(it.label) + '</span>';
+    if (kind === 'group') r.el.firstChild.innerHTML = iconSVG(it.visual, 26) + lbl + who;
+    else if (kind === 'step') r.el.innerHTML = '<span class="snum">' + esc(num) + '</span>' + iconSVG(it.visual, 20) + lbl + who;
+    else if (kind === 'chip') r.el.innerHTML = iconSVG(it.visual, 18) + lbl;
+    else r.el.innerHTML = '<div class="trow">' + iconSVG(it.visual, 28) + who + '</div>' + lbl;
+    if (!isNew && animate) flash(r.el, 'upd', 1300);
+    r.sig = sig;
+  }
+  if (isNew) { flash(r.el, 'inked', 600); if (animate) { flash(r.el, 'fresh', 3700); zoneEl._hot = true; } }
+  return r.el;
+}
+
+function renderBoard(snap, animate) {
+  const board = $('board'), seenZ = new Set(), seenI = new Set();
+  B.items = new Map(snap.items.map(i => [i.id, i]));
+  for (const blk of structure(snap)) {
+    const z = blk.z; seenZ.add(z.id);
+    let ze = B.zones.get(z.id);
+    if (!ze) {
+      ze = document.createElement('section'); ze.className = 'zone enter'; ze.id = 'zone-' + z.id; ze._new = true;
+      ze.innerHTML = '<header><h3></h3><span class="zcount"></span></header><div class="zbody"><div class="tiles"></div></div>';
+      board.appendChild(ze); B.zones.set(z.id, ze);
+    }
+    ze.style.setProperty('--hue', ZONE_HUES[z.color] || '#6b7785');
+    setText(ze.querySelector('h3'), z.name);
+    const count = blk.tiles.length + blk.groups.reduce((n, g) => n + 1 + g.kids.length, 0);
+    setText(ze.querySelector('.zcount'), count + (count === 1 ? ' item' : ' items'));
+    const body = ze.querySelector('.zbody'), tiles = ze.querySelector('.tiles'), want = [];
+    for (const g of blk.groups) {
+      const ge = itemEl(g.it, 'group', animate, seenI, ze); want.push(ge);
+      const steps = g.kids.filter(k => k.item_type === 'step'), chips = g.kids.filter(k => k.item_type !== 'step');
+      sync(ge.children[1], steps.map((k, i) => itemEl(k, 'step', animate, seenI, ze, k.order || i + 1)));
+      sync(ge.children[2], chips.map(k => itemEl(k, 'chip', animate, seenI, ze)));
+    }
+    want.push(tiles);
+    sync(tiles, blk.tiles.map(t => itemEl(t, 'tile', animate, seenI, ze)));
+    sync(body, want);
+  }
+  for (const [id, ze] of B.zones) if (!seenZ.has(id)) { ze.remove(); B.zones.delete(id); B.pos.delete(id); B.cols.forEach(c => { const i = c.indexOf(id); if (i >= 0) c.splice(i, 1); }); }
+  for (const [id, r] of B.els) if (!seenI.has(id)) { r.el.remove(); B.els.delete(id); }
+  if (B.sel && !B.els.has(B.sel)) clearSelection();
+  layout(animate);
+  drawLinks(snap.connectors || [], animate);
+}
+
+// Zones sit in columns. A zone keeps its column, so the board only reshuffles when a different
+// number of columns would make everything noticeably bigger on screen.
+function layout(animate) {
+  const vp = $('viewport'), vw = vp.clientWidth, vh = vp.clientHeight, ids = [...B.zones.keys()];
+  const hs = new Map(ids.map(id => [id, B.zones.get(id).offsetHeight]));
+  const pack = c => { const cols = Array.from({length:c}, () => []), colH = Array(c).fill(0);
+    for (const id of ids) { let k = 0; for (let j = 1; j < c; j++) if (colH[j] < colH[k]) k = j; cols[k].push(id); colH[k] += hs.get(id) + GAP; }
+    const w = c * ZW + (c - 1) * GAP, h = Math.max(...colH) - GAP;
+    return {cols, scale:Math.min((vw - 2 * PAD) / w, (vh - 2 * PAD) / h)}; };
+  if (ids.length) {
+    let best = null; for (let c = 1; c <= Math.min(ids.length, 6); c++) { const p = pack(c); if (!best || p.scale > best.scale * 1.0001) best = p; }
+    const placed = new Set(B.cols.flat()), curH = B.cols.map(col => col.reduce((s, id) => s + (hs.get(id) || 0) + GAP, 0));
+    const curScale = B.cols.length ? Math.min((vw - 2 * PAD) / (B.cols.length * ZW + (B.cols.length - 1) * GAP), (vh - 2 * PAD) / Math.max(1, Math.max(...curH) - GAP)) : 0;
+    if (!B.cols.length || (best.cols.length !== B.cols.length && best.scale > curScale * 1.15)) B.cols = best.cols;
+    else for (const id of ids) if (!placed.has(id)) { let k = 0; for (let j = 1; j < B.cols.length; j++) if (curH[j] < curH[k]) k = j; B.cols[k].push(id); curH[k] += hs.get(id) + GAP; }
+  } else B.cols = [];
+  let maxH = 0, moved = false;
+  B.cols.forEach((col, c) => { let y = 0; for (const id of col) {
+    const el = B.zones.get(id), p = {x:c * (ZW + GAP), y, h:hs.get(id)}, old = B.pos.get(id);
+    if (old && (old.x !== p.x || old.y !== p.y)) moved = true;
+    B.pos.set(id, p);
+    if (el._new) { el.style.transition = 'none'; el.style.transform = `translate(${p.x}px,${p.y}px)`; el.offsetHeight; el.style.transition = ''; el.classList.remove('enter'); el._new = false; }
+    else el.style.transform = `translate(${p.x}px,${p.y}px)`;
+    if (el._hot) { el._hot = false; flash(el, 'hot', 1700); }
+    y += p.h + GAP; maxH = Math.max(maxH, y - GAP);
+  } });
+  B.w = B.cols.length ? B.cols.length * ZW + (B.cols.length - 1) * GAP : 0; B.h = maxH; B.moved = moved;
+  $('board').style.width = B.w + 'px'; $('board').style.height = B.h + 'px';
+  if (view.auto) fitView(animate);
+}
+
+// ----- Camera -----
+function setView(x, y, k, animate) {
+  Object.assign(view, {x, y, k});
+  const b = $('board'), vp = $('viewport');
+  b.classList.toggle('snap', !animate); vp.classList.toggle('snap', !animate);
+  b.style.transform = `translate(${x}px,${y}px) scale(${k})`;
+  vp.style.backgroundSize = 26 * k + 'px ' + 26 * k + 'px'; vp.style.backgroundPosition = x + 'px ' + y + 'px';
+  $('zoomPct').textContent = Math.round(k * 100) + '%';
+}
+// Normally the whole board. While the recap is read: the part of the board that is showing so far, with room left for the caption bar.
+function fitView(animate) {
+  const vp = $('viewport'), vw = vp.clientWidth, vh = vp.clientHeight - (N.on ? 112 : 0), b = (N.on && N.box) || {x:0, y:0, w:B.w, h:B.h};
+  if (!B.w) return setView(0, 0, 1, false);
+  const k = clamp(Math.min((vw - 2 * PAD) / b.w, (vh - 2 * PAD) / b.h), 0.3, 1.2);
+  setView((vw - b.w * k) / 2 - b.x * k, Math.max(PAD * .6, (vh - b.h * k) / 2) - b.y * k, k, animate);
+}
+function setAuto(on) { view.auto = on; $('btnFit').classList.toggle('on', on); }
+function zoomTo(k) { const vp = $('viewport'), cx = vp.clientWidth / 2, cy = vp.clientHeight / 2, f = k / view.k; setAuto(false); setView(cx - (cx - view.x) * f, cy - (cy - view.y) * f, k, true); }
+function toggleFocus() { document.body.classList.toggle('focus'); $('btnFocus').classList.toggle('on', document.body.classList.contains('focus')); }
+
+// ----- Connectors -----
+function boxOf(id) {
+  const r = B.els.get(id);
+  if (!r) { const p = B.pos.get(id); return p ? {x:p.x, y:p.y, w:ZW, h:p.h} : null; }
+  const ze = r.el.closest('.zone'), zp = ze && B.pos.get(ze.id.slice(5)); if (!zp) return null;
+  let x = 0, y = 0, n = r.el; while (n && n !== ze) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+  return {x:zp.x + x, y:zp.y + y, w:r.el.offsetWidth, h:r.el.offsetHeight};
+}
+function linkGeometry(a, b, others) {
+  const ax = a.x + a.w / 2, ay = a.y + a.h / 2, bx = b.x + b.w / 2, by = b.y + b.h / 2;
+  let p;
+  if (Math.abs(ax - bx) > (a.w + b.w) / 2 + 10) {            // side by side: leave one flank, arrive at the other
+    // ...unless a neighbour sits right against that flank. Then the line uses the top or bottom, so it never runs across the neighbour.
+    const d = bx > ax ? 1 : -1, level = Math.abs(by - ay) <= 6, v = by > ay + 6 ? 1 : -1, end = level ? v : -v;
+    const blocked = (m, cy, dir, far) => (others || []).some(o => o !== a && o !== b && o.y < cy && o.y + o.h > cy
+      && (dir > 0 ? o.x >= m.x + m.w - 1 && o.x - m.x - m.w < 40 && o.x < far : o.x + o.w <= m.x + 1 && m.x - o.x - o.w < 40 && o.x + o.w > far));
+    const viaA = blocked(a, ay, d, bx), viaB = blocked(b, by, -d, ax);
+    const p1 = viaA ? [ax, ay + v * a.h / 2] : [ax + d * a.w / 2, ay], p2 = viaB ? [bx, by + end * (b.h / 2 + 3)] : [bx - d * (b.w / 2 + 3), by];
+    const bh = Math.max(36, Math.abs(p2[0] - p1[0]) * .5), bv = Math.max(30, Math.abs(p2[1] - p1[1]) * .5);
+    p = [p1[0], p1[1], viaA ? p1[0] : p1[0] + d * bh, viaA ? p1[1] + v * bv : p1[1], viaB ? p2[0] : p2[0] - d * bh, viaB ? p2[1] + end * bv : p2[1], p2[0], p2[1]];
+  } else if (Math.abs(ay - by) > (a.h + b.h) / 2 + 10) {      // one above the other: leave the top or bottom, arrive at the other
+    const d = by > ay ? 1 : -1, y1 = ay + d * a.h / 2, y2 = by - d * (b.h / 2 + 3), bend = Math.max(30, Math.abs(y2 - y1) * .5);
+    p = [ax, y1, ax, y1 + d * bend, bx, y2 - d * bend, bx, y2];
+  } else {                                                    // one inside the other: bow out to the right
+    const x1 = a.x + a.w, x2 = b.x + b.w + 3, out = Math.max(x1, x2) + 44;
+    p = [x1, ay, out, ay, out, by, x2, by];
+  }
+  return {d:`M${p[0]},${p[1]} C${p[2]},${p[3]} ${p[4]},${p[5]} ${p[6]},${p[7]}`, mx:(p[0] + 3 * p[2] + 3 * p[4] + p[6]) / 8, my:(p[1] + 3 * p[3] + 3 * p[5] + p[7]) / 8};
+}
+function drawLinks(conns, animate) {
+  const svg = $('links'), seen = new Set(), boxes = new Map([...B.els.keys()].map(id => [id, boxOf(id)])), others = [...boxes.values()].filter(Boolean);
+  svg.setAttribute('width', Math.max(1, B.w)); svg.setAttribute('height', Math.max(1, B.h));
+  for (const c of conns) {
+    const a = boxes.get(c.from) || boxOf(c.from), b = boxes.get(c.to) || boxOf(c.to); if (!a || !b) continue;
+    const key = c.from + '>' + c.to; seen.add(key);
+    let g = B.links.get(key); const isNew = !g;
+    if (!g) {
+      g = document.createElementNS(NS, 'g'); g.dataset.from = c.from; g.dataset.to = c.to;
+      g.innerHTML = '<path class="link" marker-end="url(#arrow)"/><g class="linklabel"><rect rx="9" height="18"/><text></text></g>';
+      svg.appendChild(g); B.links.set(key, g);
+    }
+    const path = g.firstChild, lab = g.lastChild, geo = linkGeometry(a, b, others), dashed = c.style === 'dashed';
+    path.setAttribute('d', geo.d);
+    if (isNew && animate) { path.setAttribute('pathLength', '1'); path.classList.add('draw'); setTimeout(() => { path.classList.remove('draw'); path.removeAttribute('pathLength'); path.classList.toggle('dashed', dashed); }, 950); }
+    else if (!path.classList.contains('draw')) path.classList.toggle('dashed', dashed);
+    lab.style.display = c.label ? '' : 'none';
+    if (c.label) { const txt = lab.lastChild, rect = lab.firstChild; setText(txt, c.label); const w = Math.max(30, c.label.length * 6.6 + 18);
+      rect.setAttribute('x', geo.mx - w / 2); rect.setAttribute('y', geo.my - 9); rect.setAttribute('width', w); txt.setAttribute('x', geo.mx); txt.setAttribute('y', geo.my); }
+  }
+  for (const [key, g] of B.links) if (!seen.has(key)) { g.remove(); B.links.delete(key); }
+  if (animate && B.moved) { svg.style.opacity = 0; clearTimeout(B.linkTimer); B.linkTimer = setTimeout(() => svg.style.opacity = 1, 560); }   // lines rejoin once zones have settled
+}
+
+// ----- Hover, select, source lines -----
+function showTip(el) {
+  const it = B.items.get(el.dataset.item); if (!it) return;
+  const kind = it.item_type === 'group' ? 'Group' : it.item_type === 'step' ? 'Step ' + (it.order || '') : 'Item';
+  const who = (it.speakers || []).map(s => '<i style="--sp:' + spk(s) + '"></i>' + speakerName(s)).join(' ');
+  $('tip').innerHTML = '<b>' + esc(it.label) + '</b>' + esc(it.detail || '') + '<div class="meta"><span>' + kind + '</span>' + (who ? '<span>from</span>' + who : '') + (it.t != null ? '<span>at ' + clock(it.t) + '</span>' : '') + '</div>';
+  const tip = $('tip'), r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+  tip.style.left = clamp(r.left + r.width / 2 - tw / 2, 8, innerWidth - tw - 8) + 'px';
+  tip.style.top = (r.top - th - 10 > 8 ? r.top - th - 10 : r.bottom + 10) + 'px';
+  tip.classList.add('on');
+  for (const g of B.links.values()) g.classList.toggle('on', g.dataset.from === it.id || g.dataset.to === it.id);
+}
+function hideTip() { $('tip').classList.remove('on'); for (const g of B.links.values()) g.classList.remove('on'); }
+function clearSelection() { B.sel = null; S.pinned = false; document.querySelectorAll('.sel,.lit,.src').forEach(n => n.classList.remove('sel', 'lit', 'src')); }
+function selectItem(id) {          // show which transcript lines this item came from
+  clearSelection(); const it = B.items.get(id), r = B.els.get(id); if (!it || !r) return;
+  B.sel = id; r.el.classList.add('sel');
+  const src = new Set(it.src || []); let first = null;
+  $('transcriptScroll').querySelectorAll('.t-entry').forEach(n => { if (src.has(+n.dataset.i)) { n.classList.add('src'); first = first || n; } });
+  if (first) first.scrollIntoView({block:'center', behavior:'smooth'});
+}
+function selectUtterance(i) {      // and the other way round: what did this line put on the board and in the record
+  clearSelection(); const n = $('transcriptScroll').querySelector('.t-entry[data-i="' + i + '"]'); if (n) n.classList.add('src');
+  for (const [id, it] of B.items) if ((it.src || []).includes(i)) { const r = B.els.get(id); if (r) r.el.classList.add('lit'); }
+  for (const e of liveEntries(snapAt(S.shown).ledger)) if ((e.src || []).includes(i)) { const x = $('recordList').querySelector('[data-entry="' + e.id + '"]'); if (x) x.classList.add('lit'); }
+}
+
+// ===== Side panels =====
+function addUtterance(m) {
+  const u = {i:m.i != null ? m.i : S.transcript.length, t:m.t != null ? m.t : nowT(), speaker:m.speaker || 0, text:m.text};
+  S.transcript.push(u); S.lastT = Math.max(S.lastT, u.t);
+  const el = document.createElement('div'); el.className = 't-entry'; el.dataset.i = u.i; el.style.setProperty('--sp', spk(u.speaker));
+  el.innerHTML = '<div class="t-head">' + headHTML(u) + '</div><div class="t-text">' + esc(u.text) + '</div>';
+  $('transcriptScroll').insertBefore(el, $('interim'));
+  $('transcriptEmpty').hidden = true; $('interim').textContent = '';
+  $('utteranceCount').textContent = S.transcript.length + (S.transcript.length === 1 ? ' line' : ' lines');
+  if (!S.following && u.t > S.cur) el.classList.add('future');
+  scrollTranscript();
+}
+function scrollTranscript() { if (S.following && !B.sel && !S.pinned) { const s = $('transcriptScroll'); s.scrollTop = s.scrollHeight; } }
+function markTranscript() {
+  const limit = S.following ? Infinity : S.cur; let last = null;
+  $('transcriptScroll').querySelectorAll('.t-entry').forEach(n => { const fut = S.transcript[+n.dataset.i] && S.transcript[+n.dataset.i].t > limit; n.classList.toggle('future', !!fut); if (!fut) last = n; });
+  if (!S.following && last && !B.sel && !S.pinned) last.scrollIntoView({block:'nearest'});
+}
+function renderAgents(data) {
+  const m = data.metrics || {}, hue = a => SPEC_HUES[a.specialization] || SPEC_HUES.ready;
+  $('capVisual').innerHTML = (data.agents || []).map(a => '<div class="cap-cell ' + esc(a.status) + '"' + (a.status === 'working' ? ' style="--job:' + hue(a) + '"' : '')
+    + ' title="Agent ' + (a.id + 1) + ': ' + esc(a.status === 'offline' ? 'asleep until the others are busy' : a.specialization + (a.task ? ', ' + a.task : '')) + '">' + (a.status === 'offline' ? '' : a.id + 1) + '</div>').join('');
+  $('agentDetails').innerHTML = (data.agents || []).filter(a => a.status !== 'offline').map(a => {
+    const what = a.status === 'working' ? a.task : a.calls > 0 ? a.calls + (a.calls === 1 ? ' call, ' : ' calls, ') + a.last_latency_ms + ' ms' : '';
+    return '<div class="arow"><b style="color:' + hue(a) + '">' + esc(a.specialization) + '</b><span>' + esc(what) + '</span></div>'; }).join('')
+    + Object.entries(data.lenses || {}).filter(([, v]) => v.failed).map(([k, v]) => '<div class="arow bad">' + esc(k) + ': ' + v.failed + ' of ' + v.calls + (v.calls === 1 ? ' job' : ' jobs') + ' failed</div>').join('');
+  $('chargePct').textContent = m.online != null ? m.available + ' of ' + m.online + ' free' : '';
+  $('mCost').textContent = '$' + (m.total_cost_usd || 0).toFixed(4);
+  $('mLatency').textContent = (m.avg_latency_ms || 0) + ' ms';
+  $('mTokens').textContent = m.total_tokens > 1000 ? (m.total_tokens / 1000).toFixed(1) + 'k' : (m.total_tokens || 0);
+  $('mExtractions').textContent = m.total_extractions || 0;
+}
+
+// ===== Timeline: scrub, replay, back to live =====
+function drawTimeline() {
+  const T = dur(), cur = S.following ? T : S.cur, pct = clamp(cur / T * 100, 0, 100);
+  $('fill').style.width = pct + '%'; $('knob').style.left = pct + '%';
+  $('ticks').innerHTML = S.history.map(h => '<i class="tick" style="left:' + clamp(h.t / T * 100, 0, 100) + '%"></i>').join('');
+  $('clock').textContent = clock(S.history.length || S.transcript.length ? cur : 0) + ' / ' + clock(S.history.length || S.transcript.length ? T : 0);
+  const live = S.mode === 'live' || S.mode === 'demo';
+  $('btnLive').textContent = S.following ? (live ? 'Live' : 'At the end') : (live ? 'Back to live' : 'Jump to the end');
+  $('btnLive').classList.toggle('behind', !S.following);
+}
+function seek(t, animate) {
+  S.following = false; S.cur = clamp(t, 0, dur());
+  let h = -1; for (let i = 0; i < S.history.length; i++) { if (S.history[i].t <= S.cur) h = i; else break; }
+  if (h !== S.shown) show(h, animate && h > S.shown); else markTranscript();
+  drawTimeline();
+}
+function goLive() { stopNarration(true); stopReplay(); S.following = true; S.cur = dur(); show(S.history.length - 1, false); drawTimeline(); scrollTranscript(); }
+function stopReplay() { S.playing = false; cancelAnimationFrame(S.raf); $('btnPlay').textContent = 'Replay'; }
+function replay() {                // plays the whole meeting back in about 25 seconds
+  if (S.playing) return stopReplay();
+  if (!S.history.length) return;
+  stopNarration(true);
+  const T = dur(), speed = Math.max(1, T / 25); let t = S.following || S.cur >= T - 0.05 ? 0 : S.cur, last = performance.now();
+  if (t === 0) seek(0, false);
+  S.playing = true; $('btnPlay').textContent = 'Pause';
+  const step = now => {
+    if (!S.playing) return;
+    t += (now - last) / 1000 * speed; last = now;
+    if (t >= T) { seek(T, true); stopReplay(); S.following = true; drawTimeline(); return; }
+    seek(t, true); S.raf = requestAnimationFrame(step);
+  };
+  S.raf = requestAnimationFrame(step);
+}
+
+// ===== Export =====
+function exportDiagram() {
+  fetch('/export/drawio?sid=' + encodeURIComponent(S.sid)).then(r => { if ((r.headers.get('content-type') || '').includes('json')) return r.json().then(d => { throw new Error(d.error || 'Nothing to export yet.'); }); return r.blob(); })
+    .then(blob => download('meeting-canvas-export.drawio', blob))
+    .catch(e => setStatus(e.message, false));
+}
+
+// ===== Recording =====
+let ws = null, mediaStream = null, audioContext = null, processor = null, isRecording = false;
+const srv = {anthropic:false, elevenlabs:false, deepgram:false};        // which keys the server already holds
+const userKeys = {anthropic:'', elevenlabs:'', deepgram:''};            // keys typed into this page, kept in memory only
+const KEY_FIELDS = {anthropic:'setupAnthropicKey', elevenlabs:'setupElKey', deepgram:'setupDgKey'};
+const hasKey = k => !!(userKeys[k] || srv[k]);
+const keysReady = () => hasKey('anthropic') && (hasKey('elevenlabs') || hasKey('deepgram'));   // the agents, and one way to transcribe
+function openSetup(problem) {
+  for (const k in KEY_FIELDS) $(KEY_FIELDS[k]).placeholder = srv[k] ? 'Already set on the server' : '';
+  $('setupError').hidden = !problem; $('setupError').textContent = problem || '';
+  $('setupModal').classList.add('open');
+}
+function closeSetup() { $('setupModal').classList.remove('open'); }
+function saveSetupKeys() {
+  for (const k in KEY_FIELDS) userKeys[k] = $(KEY_FIELDS[k]).value.trim();
+  if (!keysReady()) return openSetup(hasKey('anthropic') ? 'Add an ElevenLabs or a Deepgram key for the live transcript.' : 'An Anthropic key is needed for the agents.');
+  closeSetup(); startRecording();
+}
+function toggleRecording() { if (isRecording) stopRecording(); else startRecording(); }
+function setRecordingUI(on) {
+  isRecording = on;
+  $('btnRecord').textContent = on ? 'Stop' : 'Start recording'; $('btnRecord').classList.toggle('on', on);
+  $('btnExtract').disabled = !on; refreshButtons();
+}
+function startRecording() {
+  if (!S.server) return setStatus('Recording needs the Meeting Canvas server. See the README to run it.', false);
+  if (!keysReady()) return openSetup();
+  if (!navigator.mediaDevices) return setStatus('This browser only allows the microphone on https or on localhost.', false);
+  navigator.mediaDevices.getUserMedia({audio:{channelCount:1, echoCancellation:true, noiseSuppression:true}}).then(stream => {
+    resetSession('live'); mediaStream = stream;
+    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    const ratio = 16000 / audioContext.sampleRate, source = audioContext.createMediaStreamSource(stream);
+    processor = audioContext.createScriptProcessor(4096, 1, 1);
+    processor.onaudioprocess = e => {            // resample to 16 kHz, 16-bit mono for the transcriber
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      const f32 = e.inputBuffer.getChannelData(0); let samples = f32;
+      if (Math.abs(ratio - 1) >= .01) { const n = Math.round(f32.length * ratio); samples = new Float32Array(n);
+        for (let i = 0; i < n; i++) { const si = i / ratio, idx = Math.floor(si), fr = si - idx; samples[i] = idx + 1 < f32.length ? f32[idx] * (1 - fr) + f32[idx + 1] * fr : f32[idx] || 0; } }
+      const i16 = new Int16Array(samples.length);
+      for (let i = 0; i < samples.length; i++) { const s = Math.max(-1, Math.min(1, samples[i])); i16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF; }
+      ws.send(i16.buffer);
     };
-    ws.onmessage=function(ev){var msg=JSON.parse(ev.data);if(msg.type==='transcript')addTranscript(msg.speaker,msg.text);else if(msg.type==='canvas_update')updateCanvas(msg);else if(msg.type==='agent_status')updateAgentStatus(msg);else if(msg.type==='status')setStatus(msg.message,true);else if(msg.type==='error'){setStatus(msg.message,false);stopRecording();}};
-    ws.onclose=function(){setStatus('Disconnected',false);stopRecording();};
-  }).catch(function(err){setStatus('Mic error: '+err.message,false);});
+    source.connect(processor); processor.connect(audioContext.destination);
+    ws = new WebSocket((location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws'); ws.binaryType = 'arraybuffer';
+    const sock = ws; let lastError = '';
+    ws.onopen = () => {                          // the server expects the keys first
+      ws.send(JSON.stringify({action:'configure', anthropic_key:userKeys.anthropic, elevenlabs_key:userKeys.elevenlabs, deepgram_key:userKeys.deepgram}));
+      setStatus('Listening', true); setRecordingUI(true); show(-1, false);
+    };
+    ws.onmessage = ev => {
+      const m = JSON.parse(ev.data); if (m.type !== 'error') return handle(m);
+      const early = !S.transcript.length; lastError = m.message; stopRecording(); setStatus(m.message, false);
+      // Before anything was heard it is nearly always a key, and the server says so when it knows.
+      if ((early || m.fix === 'keys') && (userKeys.anthropic || userKeys.elevenlabs || userKeys.deepgram)) openSetup(m.message);
+    };
+    // stopRecording() writes "Stopped", so the reason for an unexpected stop goes on after it.
+    ws.onclose = () => { if (ws && ws !== sock) return; const was = isRecording; stopRecording(); if (lastError) setStatus(lastError, false); else if (was) setStatus('Disconnected', false); };
+  }).catch(err => setStatus('Microphone problem: ' + err.message, false));
 }
-function stopRecording(){var btn=document.getElementById('btnRecord');btn.textContent='Start Recording';btn.className='btn primary';document.getElementById('btnExtract').disabled=true;isRecording=false;if(processor){processor.disconnect();processor=null;}if(audioContext){audioContext.close();audioContext=null;}if(mediaStream){mediaStream.getTracks().forEach(function(t){t.stop();});mediaStream=null;}if(ws){ws.close();ws=null;}setStatus('Stopped',false);}
-function triggerExtraction(){if(ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({action:'extract_now'}));}
-
-function exportDiagram(){
-  fetch('/export/drawio').then(function(r){
-    if(!r.ok)throw new Error('Export failed');
-    var ct=r.headers.get('content-type')||'';
-    if(ct.indexOf('json')!==-1)return r.json().then(function(d){throw new Error(d.error||'No data to export');});
-    return r.blob();
-  }).then(function(blob){
-    var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='meeting-canvas-export.drawio';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
-  }).catch(function(e){alert(e.message);});
+function stopRecording() {
+  if (S.mode === 'live') { S.lastT = Math.max(S.lastT, nowT()); S.mode = S.history.length || S.transcript.length ? 'review' : 'idle'; }
+  if (S.mode === 'idle') $('engineLine').hidden = true;
+  if (processor) { processor.disconnect(); processor = null; }
+  if (audioContext) { audioContext.close(); audioContext = null; }
+  if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+  if (ws) { ws.close(); ws = null; }
+  $('interim').textContent = ''; setRecordingUI(false); setStatus('Stopped', false);
+  show(S.shown, false); drawTimeline();
 }
+function triggerExtraction() { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({action:'extract_now'})); }
 
-// Health check and key detection
-fetch('/health').then(function(r){return r.json();}).then(function(d){
-  serverHasKeys=!!d.server_keys;
-  if(serverHasKeys){
-    setStatus('Ready',false);
-  } else {
-    setStatus('API keys needed',false);
-    // Show setup modal on load
-    document.getElementById('setupModal').className='modal-overlay open';
-  }
-});
+// ===== Wiring =====
+(function () {
+  const vp = $('viewport'), board = $('board'), track = $('track'); let drag = null, scrub = false;
+  vp.addEventListener('wheel', e => { e.preventDefault(); const r = vp.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, k = clamp(view.k * Math.exp(-e.deltaY * .0016), .15, 2.5), f = k / view.k;
+    setAuto(false); hideTip(); setView(px - (px - view.x) * f, py - (py - view.y) * f, k, false); }, {passive:false});
+  vp.addEventListener('pointerdown', e => { if (e.button !== 0 || e.target.closest('[data-item],button')) return; drag = {x:e.clientX, y:e.clientY, vx:view.x, vy:view.y, moved:false}; vp.setPointerCapture(e.pointerId); });
+  vp.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true; vp.classList.add('panning'); setAuto(false); setView(drag.vx + dx, drag.vy + dy, view.k, false); });
+  const endDrag = () => { if (drag && !drag.moved) clearSelection(); drag = null; vp.classList.remove('panning'); };
+  vp.addEventListener('pointerup', endDrag); vp.addEventListener('pointercancel', endDrag);
+  vp.addEventListener('dblclick', e => { if (!e.target.closest('[data-item],button')) { setAuto(true); fitView(true); } });
+  board.addEventListener('pointerover', e => { const el = e.target.closest('[data-item]'); if (el) showTip(el); });
+  board.addEventListener('pointerout', e => { const el = e.target.closest('[data-item]'); if (el && !el.contains(e.relatedTarget)) hideTip(); });
+  board.addEventListener('click', e => { const el = e.target.closest('[data-item]'); if (el) selectItem(el.dataset.item); });
+  $('transcriptScroll').addEventListener('click', e => {
+    const sp = e.target.closest('.t-speaker'); if (sp) return renameSpeaker(+sp.dataset.s, sp);
+    const el = e.target.closest('.t-entry'); if (el && !e.target.closest('.rename')) selectUtterance(+el.dataset.i); });
+  document.addEventListener('click', e => {          // citations, the wrap-up checks and record entries all lead back to the transcript
+    const c = e.target.closest('.cite[data-line]'); if (c) return gotoLines([+c.dataset.line]);
+    const k = e.target.closest('[data-check]'); if (k) return showCheck(+k.dataset.check);
+    const en = e.target.closest('[data-entry]'), x = en && liveEntries(snapAt(S.shown).ledger).find(v => v.id === en.dataset.entry); if (x) gotoLines(x.src);
+  });
+  $('recapModal').addEventListener('pointerdown', e => { if (e.target === $('recapModal')) closeRecap(); });
+  $('narrTicks').addEventListener('click', e => { const b = e.target.closest('[data-seg]'); if (b) { b.blur(); jumpNarration(+b.dataset.seg); } });
+  const scrubTo = e => { const r = track.getBoundingClientRect(); stopNarration(true); stopReplay(); seek(clamp((e.clientX - r.left) / r.width, 0, 1) * dur(), false); };
+  track.addEventListener('pointerdown', e => { if (!S.history.length) return; scrub = true; track.setPointerCapture(e.pointerId); scrubTo(e); });
+  track.addEventListener('pointermove', e => { if (scrub) scrubTo(e); });
+  track.addEventListener('pointerup', () => scrub = false); track.addEventListener('pointercancel', () => scrub = false);
+  $('fileOpen').addEventListener('change', e => { if (e.target.files[0]) openSession(e.target.files[0]); e.target.value = ''; });
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input,textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (N.on && e.key === 'Escape') { e.preventDefault(); return stopNarration(); }
+    if (N.on && e.key === ' ' && !e.target.closest('button,a')) { e.preventDefault(); return toggleNarration(); }     // on a button, Space presses that button
+    if (e.key === 'Escape') { clearSelection(); closeRecap(); closeSetup(); }
+    else if (e.key === 'f' || e.key === 'F') toggleFocus();
+    else if (e.key === '0') { setAuto(true); fitView(true); }
+    else if (e.key === ' ' && e.target === document.body && S.history.length) { e.preventDefault(); replay(); }
+  });
+  let raf = 0; new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { layout(false); drawLinks(snapAt(S.shown).connectors, false); }); }).observe(vp);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { layout(false); drawLinks(snapAt(S.shown).connectors, false); });
+  setInterval(() => { if (S.mode === 'live') drawTimeline(); }, 1000);
+  show(-1, false); drawTimeline(); refreshButtons();
+
+  // With the server running this is the recorder. Opened as a plain file, it is the demo.
+  const noServer = () => { S.server = false; $('btnRecord').disabled = true; $('ctaRecord').disabled = true; $('btnRecord').title = 'Recording needs the Meeting Canvas server'; refreshButtons();
+    $('emptyText').textContent = 'This copy is running without the Meeting Canvas server, so it cannot record. It can still play the built-in demo and open saved sessions.';
+    setStatus('Demo only: no server', false); setTimeout(() => { if (S.mode === 'idle') playDemo(); }, 900); };
+  if (location.protocol === 'file:') noServer();
+  else fetch('/health').then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => { if (d.status !== 'ok') throw 0; S.server = true; const e = d.engines || {};
+    Object.assign(srv, {anthropic:!!d.anthropic, elevenlabs:!!e.elevenlabs, deepgram:!!e.deepgram}); setStatus('Ready', false); refreshButtons(); }).catch(noServer);
+})();
 </script>
 </body>
 </html>
